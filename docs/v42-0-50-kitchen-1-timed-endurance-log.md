@@ -93,6 +93,50 @@ Interpretation: stable short idle snapshot and fresh SAADC measurements,
 not an estimate of current draw or long-term runtime. Firmware remains
 v42.0-50 and **no firmware calibration constant was changed**.
 
+## Checkpoint 2 — 2026-11-29, approx. 19:07 UTC+03:00
+
+User sent a new Zigbee2MQTT 47-field diagnostic snapshot. From the
+first baseline: last ADC sample uptime increased **79,800,391 ms
+(22 h 10 m)**; from checkpoint 1 increased **78,000,382 ms (21 h 40 m)**.
+Exact charger-disconnect time is still unconfirmed; ADC uptime is
+not itself proof of unplugged-battery runtime. No independent new
+multimeter measurement.
+
+| Parameter | Baseline | Checkpoint 1 | Checkpoint 2 | Change since #1 |
+|---|---:|---:|---:|---:|
+| DP13 motor battery | 100% | 100% | 100% | unchanged |
+| Cover position | 20% | 20% | 20% | unchanged |
+| Raw SAADC VDDH | 3870 mV | 3870 mV | **3765 mV** | **-105 mV** |
+| Displayed v50 board-#3 calibration | 3973 mV | 3973 mV | 3865 mV | wrong for #1 |
+| Offline #1 estimate raw +15 mV | 3885 mV | 3885 mV | **3780 mV** | **-105 mV** |
+| SAADC samples | 39 | 42 | 172 | +130 |
+| SAADC last uptime, ms | 23,430,118 | 25,230,127 | 103,230,509 | +78,000,382 |
+| SAADC valid mask / last error | 3 / 0 | 3 / 0 | 3 / 0 | good |
+| nRF VDD | 3325 mV | 3325 mV | 3324 mV | -1 mV |
+| Tuya frames OK / rejected | 888 / 0 | 888 / 0 | 1091 / 0 | +203 / 0 |
+| RX framing errors / overflow | 0 / 0 | 0 / 0 | 0 / 0 | unchanged |
+| UART handoff / HW errors | 0 / 0 | 0 / 0 | 0 / 0 | unchanged |
+| PPI starts / fallbacks / late IRQs | 287 / 0 / 0 | 287 / 0 / 0 | 338 / 0 / 0 | +51 / 0 / 0 |
+| HW direct enters / exits / active | 9 / 9 / 0 | 9 / 9 / 0 | 11 / 11 / 0 | +2 / +2 / 0 |
+| Session total | 9 | 9 | 11 | +2 |
+| STOP / goal-silence / watchdog exits | 5 / 2 / 2 | 5 / 2 / 2 | 6 / 3 / 2 | +1 / +1 / **0** |
+| Commands queued / TX OK / failed | 14 / 14 / 0 | 14 / 14 / 0 | 16 / 16 / 0 | +2 / +2 / 0 |
+| Position reported / STOP reported | 7 / 2 | 7 / 2 | 9 / 2 | +2 / 0 |
+| Command timeouts no report / no target | 0 / 0 | 0 / 0 | 0 / 0 | unchanged |
+| Linkquality | 142 | 142 | 134 | -8 |
+
+Last completed session: ID 11, `last_reason=1` STOP guard,
+`last_stop=1`, `last_goal=1`, target=80%, DP3=80%, 50 valid frames,
+735 EasyDMA bytes, last silence 54 ms.
+
+Interpretation: no *new* watchdog exits or errors, two new successful TX
+and position reports, idle UART returned to low-power state. Raw VDDH
+is 105 mV lower than baseline, while motor MCU still shows 100%.
+Cannot infer capacity or steady-state drain from two voltage points:
+post-charge voltage relaxation, load/temperature and battery gauge
+reporting are confounders. Continue normal automated use; no firmware
+or voltage-correction changes during the trial.
+
 ## Calibration caveat
 
 - #3 reference coefficient is 3598/3505 (~+2.65%). The same coefficient
