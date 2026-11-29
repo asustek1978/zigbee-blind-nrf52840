@@ -53,6 +53,12 @@ Latest RX session ID 16: `last_reason=5` (fresh target DP3 plus
 `last_goal=1`, `last_stop=0`, `last_silence_ms=3006`;
 104 valid Tuya frames, 1497 observed bytes.
 
+### Physical motion confirmation (user report)
+
+- User confirms **all recent blind #3 movements physically reached the commanded positions**, without stops or undershoot.
+- Consequently `cmd_timeout_no_target=1` is an **unconfirmed target in the firmware's passive 180-second reporting window**, not observed physical motion failure. Could be delayed/missing/mismatched DP3 reporting; not yet diagnosed.
+- Keep tracking the counter and verify physical movement when it increases. Four UART hardware errors and two RX watchdog exits remain separate cumulative diagnostic observations, not proof of movement fault.
+
 ### Assessment / action
 
 - Firmware still receiving motor frames and returning to low-power
