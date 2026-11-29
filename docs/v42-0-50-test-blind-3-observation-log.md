@@ -1,0 +1,70 @@
+# P3 test blind #3 — v42.0-50 observation log
+
+This is **test blind #3**, not kitchen right blind #1. Separate voltage
+calibration, motor battery gauge, counters, uptime and charging history.
+Firmware experiment: `v42.0-50`, nRF52840 HW-954.
+
+## Voltage calibration context
+
+- Initial multimeter **HW-954 input**: 3598 mV; nRF raw VDDH 3500 mV;
+  firmware corrected 3593 mV. User previously measured **battery terminals**
+  3687 mV under related conditions. Do not equate battery terminals with
+  HW-954 input rail.
+- Current firmware formula: corrected = round(raw × 3598 / 3505).
+- This is a one-point empirical calibration. Variation with voltage,
+  temperature or hardware is not independently verified. Do **not**
+  substitute kitchen #1 correction of RAW +15 mV.
+
+## First available v42.0-50 diagnostic snapshot
+
+- `Battery` MCU DP13: 40%; RAW SAADC VDDH: 3500 mV;
+  firmware calibrated: 3593 mV.
+- `saadc_samples`: 1, `saadc_valid_mask`: 3, last ADC error: 0.
+- `tuya_frames_ok`: 77, `tuya_frames_rejected`: 0,
+  `rx_framing_errors`: 0, `ppi_fallbacks`: 0.
+- This is a post-flash baseline and **not** necessarily start of a
+  battery-only autonomy test.
+
+## Next snapshot — 2026-11-29 (user-supplied; wall-clock minute unspecified)
+
+| Metric | First snapshot | New snapshot | Difference |
+|---|---:|---:|---:|
+| Motor MCU DP13 Battery | 40% | 20% | -20 percentage points |
+| RAW SAADC VDDH | 3500 mV | **3435 mV** | **-65 mV** |
+| Firmware corrected estimate (for #3) | 3593 mV | **3526 mV** | -67 mV |
+| nRF VDD | not recorded | 3376 mV | n/a |
+| SAADC samples | 1 | **175** | +174 |
+| SAADC last uptime | near 30 s at first snapshot | **104,430,537 ms** | ~29 hours from boot |
+| SAADC valid mask / last error | 3 / 0 | 3 / 0 | good |
+| Tuya frames OK / rejected | 77 / 0 | **1334 / 1** | +1257 / +1 |
+| RX framing / ring overflow | 0 / 0 | 0 / 0 | unchanged |
+| UART handoff / HW errors | not recorded | **0 / 4** | 4 cumulative HW errors |
+| PPI enabled / starts / fallbacks / late IRQs | enabled / not recorded / 0 / not recorded | **1 / 390 / 0 / 0** | no PPI fallback |
+| HW direct enters / exits / active | not recorded | **16 / 16 / 0** | RX returns idle |
+| STOP-guard / goal-silence / watchdog exits | not recorded | **6 / 8 / 2** | 2 watchdogs cumulative |
+| Session total | not recorded | 16 | all sessions exited |
+| TX queued / OK / failed | not recorded | **15 / 15 / 0** | all sent |
+| Position reported / STOP reported | not recorded | **14 / 0** | |
+| Command timeout no report / no target | not recorded | **0 / 1** | one target not confirmed |
+| Linkquality | not recorded | 80 | |
+
+Latest RX session ID 16: `last_reason=5` (fresh target DP3 plus
+3 s silence); `last_target=100`, `last_dp3=100`,
+`last_goal=1`, `last_stop=0`, `last_silence_ms=3006`;
+104 valid Tuya frames, 1497 observed bytes.
+
+### Assessment / action
+
+- Firmware still receiving motor frames and returning to low-power
+  UART idle (`hw_direct_active=0`).
+- **Do not call this entirely error-free**: 1 rejected Tuya frame,
+  4 cumulative UART hardware errors, 2 cumulative 120-second watchdog
+  exits and 1 timeout with response but not the requested target.
+- Unknown when errors occurred, whether related to low MCU battery
+  estimate or one motor movement; counters are cumulative since boot.
+- Continue to inspect counter **deltas**, verify real motion to target,
+  and consider a multimeter measurement at HW-954 input while idle,
+  charger disconnected. Avoid unnecessary stress testing if motor
+  underpowered. MCU battery % can lag and is not direct capacity.
+- No firmware change or remote device action was performed to record
+  this snapshot.
