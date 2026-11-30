@@ -25,7 +25,7 @@ class TestV42050CalibratedVoltage(unittest.TestCase):
         self.assertIn("saadc_vddh_calibrated_mv", self.main)
         self.assertIn("#define P3_SAADC_VDDH_CALIBRATED_MV 0xF19AU", self.main)
         self.assertIn("saadc_vddh_calibrated_mv: 0xF19A", self.z2m)
-        self.assertIn("blind_sw_build_id[] = {7, '4', '2', '.', '0', '-', '5', '0'}", self.main)
+        self.assertIn("blind_sw_build_id[] = {7, '4', '2', '.', '0', '-', '5', '1'}", self.main)
 
     def test_no_fake_battery_or_extra_uart(self):
         self.assertIn("blind_ctx.battery_voltage = 0xffU;", self.main)

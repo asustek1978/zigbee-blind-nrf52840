@@ -21,7 +21,7 @@ class TestV42047BadStopRecovery(unittest.TestCase):
 
     def test_firmware_id_and_selected_baseline(self):
         self.assertIn(
-            "blind_sw_build_id[] = {7, '4', '2', '.', '0', '-', '5', '0'}",
+            "blind_sw_build_id[] = {7, '4', '2', '.', '0', '-', '5', '1'}",
             self.main)
         self.assertIn("#define P3_FIRST_SAMPLE_US 156U", self.rx)
         self.assertIn("#define P3_BIT_US 104U", self.rx)
@@ -48,21 +48,19 @@ class TestV42047BadStopRecovery(unittest.TestCase):
             "static void p3_soft_uart_abort_bad_stop(void)", 1)[1].split(
             "static void timer3_irq", 1)[0]
         wanted = [
-            "nrf_timer_task_trigger(NRF_TIMER3, NRF_TIMER_TASK_STOP)",
-            "nrf_timer_int_disable(NRF_TIMER3, NRF_TIMER_INT_COMPARE0_MASK)",
-            "nrf_timer_event_clear(NRF_TIMER3, NRF_TIMER_EVENT_COMPARE0)",
+            "p3_timer_quiesce()",
             "if (uart_prepared)",
             "p3_uart_disable()",
             "rx_phase = P3_RX_DATA",
             "shift_byte = 0U",
             "bit_index = 0U",
-            "atomic_clear(&active)",
+            "p3_idle_release()",
         ]
         for token in wanted:
             with self.subTest(token=token):
                 self.assertIn(token, recovery)
         self.assertLess(recovery.index("p3_uart_disable()"),
-                        recovery.index("atomic_clear(&active)"))
+                        recovery.index("p3_idle_release()"))
         for forbidden in ("TASKS_STARTRX", "TASKS_STARTTX", "k_busy_wait",
                           "k_sleep(", "p3_soft_uart_request_motor_rx",
                           "gpio_pin_interrupt_configure"):

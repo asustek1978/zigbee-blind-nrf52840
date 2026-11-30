@@ -35,14 +35,22 @@ assert.equal(calibrationSupported({softwareBuildID: '41.3'}), false);
 assert.equal(calibrationSupported({softwareBuildID: '42.0-49'}), false);
 assert.equal(calibrationSupported({softwareBuildID: '42.0-50'}), true);
 
+const powerSource = js.match(/const powerRecoverySupported = \(device\) => \{[\s\S]*?\n\};/);
+const powerFieldSource = js.match(/const powerRecoveryField = \(name\) =>[^\n]*;/);
+assert.ok(powerSource && powerFieldSource);
 const fieldsSource = js.match(/const visibleBenchDiagnostics = \[[\s\S]*?\n\];/);
 const selectionSource = js.match(/const benchDiagnosticsFor = \(device\) =>[\s\S]*?;\n/);
 assert.ok(fieldsSource && selectionSource);
 const fieldSelection = vm.runInNewContext(
-    [fieldsSource[0], goalSource[0], calibrationSource[0], selectionSource[0], 'benchDiagnosticsFor;'].join('\n'), {});
+    [fieldsSource[0], goalSource[0], calibrationSource[0], powerSource[0], powerFieldSource[0], selectionSource[0], 'benchDiagnosticsFor;'].join('\n'), {});
 assert.equal(fieldSelection({softwareBuildID: '42.0-48'}).length, 45);
 assert.equal(fieldSelection({softwareBuildID: '42.0-49'}).length, 46);
 assert.equal(fieldSelection({softwareBuildID: '42.0-50'}).length, 47);
+assert.equal(fieldSelection({softwareBuildID: '42.0-51'}).length, 51);
+for (const name of ['ppi_armed', 'ppi_orphan_recoveries', 'timer_sample_ms', 'uarte_enabled_ms']) {
+    assert.ok(!fieldSelection({softwareBuildID: '42.0-50'}).includes(name));
+    assert.ok(fieldSelection({softwareBuildID: '42.0-51'}).includes(name));
+}
 assert.ok(!fieldSelection({softwareBuildID: '42.0-48'}).includes('session_goal_silence_exits'));
 assert.ok(fieldSelection({softwareBuildID: '42.0-49'}).includes('session_goal_silence_exits'));
 assert.ok(!fieldSelection({softwareBuildID: '42.0-49'}).includes('saadc_vddh_calibrated_mv'));

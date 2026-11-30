@@ -124,6 +124,10 @@ const diagnosticAttributes = {
     session_goal_silence_exits: 0xF199,
     /* v42.0-50 only: one-point correction, raw VDDH still preserved. */
     saadc_vddh_calibrated_mv: 0xF19A,
+    ppi_armed: 0xF19B,
+    ppi_orphan_recoveries: 0xF19C,
+    timer_sample_ms: 0xF19D,
+    uarte_enabled_ms: 0xF19E,
     tuya_frames_ok: 0xF133,
     tuya_frames_rejected: 0xF134,
     stress_rx_bytes: 0xF12C,
@@ -169,6 +173,10 @@ const visibleBenchDiagnostics = [
     'ppi_starts',
     'ppi_fallbacks',
     'ppi_late_irqs',
+    'ppi_armed',
+    'ppi_orphan_recoveries',
+    'timer_sample_ms',
+    'uarte_enabled_ms',
     'session_last_id',
     'session_last_bytes',
     'session_last_valid_frames',
@@ -275,6 +283,10 @@ const diagnosticDescriptions = {
     ppi_starts: 'Number of first-byte TIMER3 starts synchronized by GPIOTE/PPI',
     ppi_fallbacks: 'Original GPIO IRQ start used because PPI was unavailable or no timer progress was visible',
     ppi_late_irqs: 'GPIOTE GPIO callback reached after first 156us comparison deadline; timing risk',
+    ppi_armed: '1=software PPI START route armed; not a direct CHEN register read',
+    ppi_orphan_recoveries: 'Unowned TIMER3 compare recovery or GPIO listener restore failure; since boot',
+    timer_sample_ms: 'Approximate cumulative software TIMER3 sampling time from accepted GPIO callback; ms, not HFCLK duty',
+    uarte_enabled_ms: 'Approximate cumulative UARTE0 enabled time including hybrid warmup, DMA and full RX; ms',
     session_last_id: 'Last completed full-UARTE0 RX session ID, increments from 1 since boot',
     session_last_bytes: 'Bytes observed by UARTE0 EasyDMA during the last completed session; includes bytes subsequently dropped',
     session_last_valid_frames: 'Tuya parser-valid frames attributed to the last completed full-UARTE0 RX session',
@@ -308,10 +320,16 @@ const calibrationSupported = (device) => {
     const match = /^42\.0-(\d+)$/.exec(device?.softwareBuildID || '');
     return match !== null && Number(match[1]) >= 50;
 };
+const powerRecoverySupported = (device) => {
+    const match = /^42\.0-(\d+)$/.exec(device?.softwareBuildID || '');
+    return match !== null && Number(match[1]) >= 51;
+};
+const powerRecoveryField = (name) => ['ppi_armed', 'ppi_orphan_recoveries', 'timer_sample_ms', 'uarte_enabled_ms'].includes(name);
 const benchDiagnosticsFor = (device) =>
     visibleBenchDiagnostics.filter((name) =>
         (name !== 'session_goal_silence_exits' || goalCounterSupported(device)) &&
-        (name !== 'saadc_vddh_calibrated_mv' || calibrationSupported(device)));
+        (name !== 'saadc_vddh_calibrated_mv' || calibrationSupported(device)) &&
+        (!powerRecoveryField(name) || powerRecoverySupported(device)));
 const assertBenchSupported = (entity, meta) => {
     const device = meta?.device ||
         (typeof entity.getDevice === 'function' ? entity.getDevice() : undefined);
@@ -347,6 +365,9 @@ const diagnosticToZigbee = {
             if (key === 'session_goal_silence_exits' && !goalCounterSupported(device)) {
                 throw new Error('P3 goal-silence counter requires SWBuildID >=42.0-49');
             }
+            if (powerRecoveryField(key) && !powerRecoverySupported(device)) {
+                throw new Error('P3 power recovery diagnostics require SWBuildID >=42.0-51');
+            }
             if (key === 'saadc_vddh_calibrated_mv' && !calibrationSupported(device)) {
                 throw new Error('P3 calibrated VDDH requires SWBuildID >=42.0-50');
             }
@@ -380,7 +401,8 @@ const refreshAllDiagnosticsToZigbee = {
         const attributes = Object.entries(diagnosticAttributes)
             .filter(([name]) =>
                 (name !== 'session_goal_silence_exits' || goalCounterSupported(device)) &&
-                (name !== 'saadc_vddh_calibrated_mv' || calibrationSupported(device)))
+                (name !== 'saadc_vddh_calibrated_mv' || calibrationSupported(device)) &&
+        (!powerRecoveryField(name) || powerRecoverySupported(device)))
             .map(([, id]) => id);
         const batchSize = 5;
         for (let i = 0; i < attributes.length; i += batchSize) {
@@ -398,7 +420,7 @@ export default {
     zigbeeModel: ['P3-NRF52840'],
     model: 'P3-NRF52840',
     vendor: 'LocalDIY',
-    description: 'P3 nRF52840 v41.3-compatible / v42.0-50 calibrated-VDDH bench; battery path unverified',
+    description: 'P3 nRF52840 v41.3-compatible / v42.0-51 PPI/TIMER3 power recovery bench; battery path unverified',
     fromZigbee: [fz.cover_position_tilt, fz.battery, diagnosticFromZigbee],
     toZigbee: [tz.cover_state, tz.cover_position_tilt, diagnosticToZigbee, refreshBenchDiagnosticsToZigbee, refreshAllDiagnosticsToZigbee, batteryToZigbee],
     /* Device-scoped exposures: 41.3 gets cover+battery only; v42.0-48+
@@ -408,7 +430,9 @@ export default {
         e.cover_position(), e.battery(),
         ...(benchSupported(device) ? [
             e.numeric('refresh_bench_diagnostics', ea.STATE_GET).withDescription(
-                calibrationSupported(device)
+                powerRecoverySupported(device)
+                    ? 'Manually read 51 power/UART/PPI/session/command fields in 11 Zigbee batches; no motor command'
+                    : calibrationSupported(device)
                     ? 'Manually read 47 power/UART/PPI/session/command fields in 10 Zigbee batches; calibrated VDDH estimate, no motor command'
                     : goalCounterSupported(device)
                         ? 'Manually read 46 power/UART/PPI/session/command counters in 10 Zigbee batches; no motor command'
@@ -419,6 +443,7 @@ export default {
                     diagnosticDescriptions[name] ||
                         'Read-only diagnostic from Zigbee Basic cluster'
                 );
+                if (name === 'timer_sample_ms' || name === 'uarte_enabled_ms') return expose.withUnit('ms');
                 return (name === 'saadc_vddh_mv' || name === 'saadc_vddh_calibrated_mv' || name === 'saadc_vdd_mv')
                     ? expose.withUnit('mV') : expose;
             }),

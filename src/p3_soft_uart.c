@@ -155,6 +155,10 @@ static uint32_t p3_ppi_event_endpoint;
 static atomic_t p3_ppi_starts;
 static atomic_t p3_ppi_fallbacks;
 static atomic_t p3_ppi_late_irqs;
+static atomic_t p3_ppi_orphan_recoveries;
+static uint32_t p3_timer_sample_start_ms, p3_timer_sample_total_ms;
+static bool p3_timer_sample_active;
+static uint32_t p3_uarte_enable_start_ms, p3_uarte_enable_total_ms;
 
 enum p3_rx_phase {
     P3_RX_DATA,
@@ -167,28 +171,37 @@ static volatile enum p3_rx_phase rx_phase;
  * The GPIOTE channel is never reconfigured or claimed by this code.
  * If a dedicated IN event is unavailable, keep the proven GPIO-ISR path.
  */
+/* Listener disarmed; caller holds transition IRQ lock. Zephyr may
+ * allocate a different GPIOTE IN channel when GPIO IRQ is re-enabled.
+ */
 static void p3_ppi_setup(void)
 {
-    for (unsigned int i = 0; i < ARRAY_SIZE(NRF_GPIOTE->CONFIG); i++) {
-        uint32_t c = NRF_GPIOTE->CONFIG[i];
-        if (((c & GPIOTE_CONFIG_MODE_Msk) >> GPIOTE_CONFIG_MODE_Pos) != GPIOTE_CONFIG_MODE_Event ||
-            ((c & GPIOTE_CONFIG_PSEL_Msk) >> GPIOTE_CONFIG_PSEL_Pos) != P3_RX_PIN ||
-            ((c & GPIOTE_CONFIG_POLARITY_Msk) >> GPIOTE_CONFIG_POLARITY_Pos) != GPIOTE_CONFIG_POLARITY_HiToLo) continue;
-        const uint32_t eep =
-            (uint32_t)(uintptr_t)&NRF_GPIOTE->EVENTS_IN[i];
-        const uint32_t tep =
-            (uint32_t)(uintptr_t)&NRF_TIMER3->TASKS_START;
-        nrfx_gppi_handle_t conn;
-        /* One managed event->task connection on nRF52840 PPI.
-         * Never alter Zephyr's already configured GPIOTE IN channel.
-         * Return to the prior GPIO IRQ path if resources are unavailable.
-         */
-        if (nrfx_gppi_conn_alloc(eep, tep, &conn) != 0) return;
-        p3_ppi_conn = conn;
-        p3_ppi_event_endpoint = eep;
-        p3_ppi_available = true;
-        return;
+    uint32_t eep = 0U;
+    const uint32_t tep = (uint32_t)(uintptr_t)&NRF_TIMER3->TASKS_START;
+    if (IS_ENABLED(CONFIG_P3_PPI_EDGE_START)) {
+        for (unsigned int i = 0; i < ARRAY_SIZE(NRF_GPIOTE->CONFIG); i++) {
+            uint32_t c = NRF_GPIOTE->CONFIG[i];
+            if (((c & GPIOTE_CONFIG_MODE_Msk) >> GPIOTE_CONFIG_MODE_Pos) != GPIOTE_CONFIG_MODE_Event ||
+                ((c & GPIOTE_CONFIG_PSEL_Msk) >> GPIOTE_CONFIG_PSEL_Pos) != P3_RX_PIN ||
+#if defined(GPIOTE_CONFIG_PORT_Msk)
+                ((c & GPIOTE_CONFIG_PORT_Msk) >> GPIOTE_CONFIG_PORT_Pos) != 0U ||
+#endif
+                ((c & GPIOTE_CONFIG_POLARITY_Msk) >> GPIOTE_CONFIG_POLARITY_Pos) != GPIOTE_CONFIG_POLARITY_HiToLo) continue;
+            eep = (uint32_t)(uintptr_t)&NRF_GPIOTE->EVENTS_IN[i];
+            break;
+        }
     }
+    if (p3_ppi_available && p3_ppi_event_endpoint == eep) return;
+    if (p3_ppi_available) {
+        nrfx_gppi_conn_free(p3_ppi_event_endpoint, tep, p3_ppi_conn);
+        p3_ppi_available = false;
+    }
+    if (eep == 0U) return;
+    nrfx_gppi_handle_t conn;
+    if (nrfx_gppi_conn_alloc(eep, tep, &conn) != 0) return;
+    p3_ppi_conn = conn;
+    p3_ppi_event_endpoint = eep;
+    p3_ppi_available = true;
 }
 static void p3_ppi_disarm(void)
 {
@@ -206,7 +219,8 @@ static void p3_ppi_disarm(void)
 static void p3_ppi_arm(void)
 {
     unsigned int key = irq_lock();
-    if (p3_ppi_available && !p3_ppi_armed) {
+    if (p3_ppi_available && !p3_ppi_armed &&
+        !atomic_get(&active) && !atomic_get(&uart_active)) {
         /* Reset the stopped timer before edge. PPI does only START. */
         nrf_timer_task_trigger(NRF_TIMER3, NRF_TIMER_TASK_CLEAR);
         nrf_timer_event_clear(NRF_TIMER3, NRF_TIMER_EVENT_COMPARE0);
@@ -217,10 +231,81 @@ static void p3_ppi_arm(void)
     irq_unlock(key);
 }
 
+/* Nordic nRF52840 anomaly 78: STOP alone may leave TIMER current high.
+ * SHUTDOWN is documented for the workaround despite being deprecated.
+ */
+static void p3_timer_quiesce(void)
+{
+    unsigned int key = irq_lock();
+    nrf_timer_int_disable(NRF_TIMER3, NRF_TIMER_INT_COMPARE0_MASK);
+    nrf_timer_task_trigger(NRF_TIMER3, NRF_TIMER_TASK_STOP);
+    NRF_TIMER3->TASKS_SHUTDOWN = 1U;
+    nrf_timer_event_clear(NRF_TIMER3, NRF_TIMER_EVENT_COMPARE0);
+    if (p3_timer_sample_active) {
+        p3_timer_sample_total_ms += k_uptime_get_32() - p3_timer_sample_start_ms;
+        p3_timer_sample_active = false;
+    }
+    irq_unlock(key);
+}
+
+/* Release ownership before making hardware START live, under one lock.
+ * A deferred GPIO callback then observes active=0, not an orphan.
+ */
+static void p3_idle_release(void)
+{
+    unsigned int key = irq_lock();
+    atomic_clear(&active);
+    p3_ppi_arm();
+    irq_unlock(key);
+}
+
+static void p3_idle_restore(void)
+{
+    unsigned int key = irq_lock();
+    p3_ppi_disarm();
+    p3_timer_quiesce();
+    atomic_clear(&uart_active);
+    rx_phase = P3_RX_DATA;
+    shift_byte = 0U;
+    bit_index = 0U;
+    int rc = gpio_pin_interrupt_configure(gpio, P3_RX_PIN, GPIO_INT_EDGE_FALLING);
+    if (rc == 0) {
+        p3_ppi_setup();
+        p3_idle_release();
+    } else {
+        /* Do not enable a hardware event route without a GPIO callback. */
+        atomic_clear(&active);
+        atomic_inc(&p3_ppi_orphan_recoveries);
+    }
+    irq_unlock(key);
+}
+
+/* No new wake timer: use the existing RX read-service points.
+ * An elapsed compare with no software owner indicates an unserviced
+ * START (or a callback already too late for reliable first-byte RX).
+ */
+static void p3_idle_timer_recover(void)
+{
+    unsigned int key = irq_lock();
+    if (p3_ppi_armed && !atomic_get(&active) && !atomic_get(&uart_active) &&
+        nrf_timer_event_check(NRF_TIMER3, NRF_TIMER_EVENT_COMPARE0)) {
+        p3_ppi_disarm();
+        p3_timer_quiesce();
+        atomic_inc(&p3_ppi_orphan_recoveries);
+        p3_ppi_arm();
+    }
+    irq_unlock(key);
+}
+
 static void p3_uart_disable(void)
 {
+    unsigned int key = irq_lock();
     nrf_uarte_disable(NRF_UARTE0);
+    if (uart_prepared) {
+        p3_uarte_enable_total_ms += k_uptime_get_32() - p3_uarte_enable_start_ms;
+    }
     uart_prepared = false;
+    irq_unlock(key);
 }
 
 /* Configuration is prepared at boot but the receive peripheral remains
@@ -260,8 +345,11 @@ static void p3_uart_warmup(void)
         NRF_UARTE0->EVENTS_ENDRX = 0U;
         NRF_UARTE0->EVENTS_RXTO = 0U;
         NRF_UARTE0->EVENTS_ERROR = 0U;
+        unsigned int key = irq_lock();
         NRF_UARTE0->ENABLE = P3_UARTE_ENABLE_REGISTER;
+        p3_uarte_enable_start_ms = k_uptime_get_32();
         uart_prepared = true;
+        irq_unlock(key);
     }
 }
 
@@ -323,13 +411,15 @@ static void p3_hw_rx_maybe_enter(void)
     /* GPIO ISR wins if it already started software sampling. In that case
      * finish the incoming frame first, then retry the transition.
      */
+    unsigned int key = irq_lock();
     if (!atomic_cas(&active, 0, 1)) {
+        irq_unlock(key);
         return;
     }
     p3_ppi_disarm();
     (void)gpio_pin_interrupt_configure(gpio, P3_RX_PIN, GPIO_INT_DISABLE);
-    nrf_timer_task_trigger(NRF_TIMER3, NRF_TIMER_TASK_STOP);
-    nrf_timer_int_disable(NRF_TIMER3, NRF_TIMER_INT_COMPARE0_MASK);
+    p3_timer_quiesce();
+    irq_unlock(key);
     p3_uart_warmup();
     /* Allow the peripheral to settle before arming raw 9600 baud RX.
      * This happens in the RX thread, never inside TIMER3 IRQ.
@@ -358,8 +448,7 @@ static void p3_hw_rx_maybe_enter(void)
         }
         p3_uart_disable();
         atomic_clear(&hw_rx_requested);
-        atomic_clear(&active);
-        (void)gpio_pin_interrupt_configure(gpio, P3_RX_PIN, GPIO_INT_EDGE_FALLING);
+        p3_idle_restore();
         return;
     }
     /* The hard watchdog begins at physical RX activation, not at the
@@ -395,8 +484,7 @@ static void p3_uart_begin_dma(void)
         p3_note_handoff_error(&rx_handoff_unprepared, 1U);
         return;
     }
-    nrf_timer_task_trigger(NRF_TIMER3, NRF_TIMER_TASK_STOP);
-    nrf_timer_int_disable(NRF_TIMER3, NRF_TIMER_INT_COMPARE0_MASK);
+    p3_timer_quiesce();
     (void)gpio_pin_interrupt_configure(gpio, P3_RX_PIN,
                                        GPIO_INT_DISABLE);
     atomic_set(&uart_active, 1);
@@ -414,18 +502,14 @@ static void p3_uart_begin_dma(void)
  */
 static void p3_soft_uart_abort_bad_stop(void)
 {
-    nrf_timer_task_trigger(NRF_TIMER3, NRF_TIMER_TASK_STOP);
-    nrf_timer_int_disable(NRF_TIMER3, NRF_TIMER_INT_COMPARE0_MASK);
-    nrf_timer_event_clear(NRF_TIMER3, NRF_TIMER_EVENT_COMPARE0);
+    p3_timer_quiesce();
     if (uart_prepared) {
         p3_uart_disable();
     }
     rx_phase = P3_RX_DATA;
     shift_byte = 0U;
     bit_index = 0U;
-    p3_ppi_arm();
-    /* Clear ownership LAST so a fresh GPIO edge cannot race our reset. */
-    atomic_clear(&active);
+    p3_idle_release();
 }
 
 static void timer3_irq(const void *unused)
@@ -543,13 +627,11 @@ static void timer3_irq(const void *unused)
     }
 
     /* Idle while no valid preamble: return to GPIO edge detection. */
-    nrf_timer_task_trigger(NRF_TIMER3, NRF_TIMER_TASK_STOP);
-    nrf_timer_int_disable(NRF_TIMER3, NRF_TIMER_INT_COMPARE0_MASK);
+    p3_timer_quiesce();
     if (uart_prepared) {
         p3_uart_disable();
     }
-    p3_ppi_arm();
-    atomic_clear(&active);
+    p3_idle_release();
 }
 
 static void rx_start_irq(const struct device *port,
@@ -594,7 +676,10 @@ static void rx_start_irq(const struct device *port,
     nrf_timer_int_enable(NRF_TIMER3, NRF_TIMER_INT_COMPARE0_MASK);
     /* Account AFTER arming TIMER3 so first-byte timing stays unchanged. */
     atomic_inc(&rx_gpio_start_events);
-    atomic_set(&rx_last_gpio_start_ms, (atomic_val_t)k_uptime_get_32());
+    const uint32_t sample_start_ms = k_uptime_get_32();
+    p3_timer_sample_start_ms = sample_start_ms;
+    p3_timer_sample_active = true;
+    atomic_set(&rx_last_gpio_start_ms, (atomic_val_t)sample_start_ms);
     const atomic_val_t motion = atomic_get(&rx_reported_motion);
     if (motion == 1) {
         atomic_inc(&rx_gpio_starts_reported_idle);
@@ -736,18 +821,7 @@ static void p3_uarte_service(void)
         atomic_set(&hw_direct_last_switch_ms, (atomic_val_t)k_uptime_get_32());
     }
     p3_uart_disable();
-    atomic_clear(&uart_active);
-    atomic_clear(&active);
-    nrf_timer_task_trigger(NRF_TIMER3, NRF_TIMER_TASK_STOP);
-    nrf_timer_event_clear(NRF_TIMER3, NRF_TIMER_EVENT_COMPARE0);
-    nrf_timer_cc_set(NRF_TIMER3, NRF_TIMER_CC_CHANNEL0,
-                     P3_FIRST_SAMPLE_US);
-    rx_phase = P3_RX_DATA;
-    shift_byte = 0U;
-    bit_index = 0U;
-    (void)gpio_pin_interrupt_configure(gpio, P3_RX_PIN,
-                                       GPIO_INT_EDGE_FALLING);
-    p3_ppi_arm();
+    p3_idle_restore();
 }
 
 int p3_soft_uart_start(void)
@@ -767,7 +841,7 @@ int p3_soft_uart_start(void)
     if (rc != 0) {
         return rc;
     }
-    nrf_timer_task_trigger(NRF_TIMER3, NRF_TIMER_TASK_STOP);
+    p3_timer_quiesce();
     nrf_timer_mode_set(NRF_TIMER3, NRF_TIMER_MODE_TIMER);
     nrf_timer_bit_width_set(NRF_TIMER3, NRF_TIMER_BIT_WIDTH_32);
     nrf_timer_prescaler_set(NRF_TIMER3, 4U);
@@ -775,11 +849,14 @@ int p3_soft_uart_start(void)
                             NRF_TIMER_SHORT_COMPARE0_CLEAR_MASK);
     IRQ_CONNECT(TIMER3_IRQn, 3, timer3_irq, NULL, 0);
     irq_enable(TIMER3_IRQn);
+    unsigned int key = irq_lock();
     rc = gpio_pin_interrupt_configure(gpio, P3_RX_PIN, GPIO_INT_EDGE_FALLING);
-    if (rc != 0) return rc;
-    p3_ppi_setup();
-    p3_ppi_arm();
-    return 0;
+    if (rc == 0) {
+        p3_ppi_setup();
+        p3_idle_release();
+    }
+    irq_unlock(key);
+    return rc;
 }
 
 void p3_soft_uart_stop(void)
@@ -812,8 +889,7 @@ void p3_soft_uart_stop(void)
     atomic_clear(&hw_rx_requested);
     atomic_clear(&hw_direct_active);
     atomic_clear(&uart_active);
-    nrf_timer_task_trigger(NRF_TIMER3, NRF_TIMER_TASK_STOP);
-    nrf_timer_int_disable(NRF_TIMER3, NRF_TIMER_INT_COMPARE0_MASK);
+    p3_timer_quiesce();
     (void)gpio_pin_interrupt_configure(gpio, P3_RX_PIN, GPIO_INT_DISABLE);
     atomic_clear(&active);
 }
@@ -825,6 +901,7 @@ int p3_soft_uart_read(uint8_t *byte, k_timeout_t timeout)
      */
     if (ring_buf_size_get(&p3_soft_ring) == 0U)
         p3_session_diag_publish_pending();
+    p3_idle_timer_recover();
     p3_uarte_service();
     p3_hw_rx_maybe_enter();
     if (ring_buf_get(&p3_soft_ring, byte, 1U) == 1U) {
@@ -845,7 +922,40 @@ int p3_soft_uart_read(uint8_t *byte, k_timeout_t timeout)
     return (int)ring_buf_get(&p3_soft_ring, byte, 1U);
 }
 
-uint32_t p3_soft_uart_ppi_enabled(void) { return p3_ppi_available ? 1U : 0U; }
+uint32_t p3_soft_uart_ppi_enabled(void)
+{
+    unsigned int key = irq_lock();
+    uint32_t value = p3_ppi_available ? 1U : 0U;
+    irq_unlock(key);
+    return value;
+}
+uint32_t p3_soft_uart_ppi_armed(void)
+{
+    unsigned int key = irq_lock();
+    uint32_t value = p3_ppi_armed ? 1U : 0U;
+    irq_unlock(key);
+    return value;
+}
+uint32_t p3_soft_uart_ppi_orphan_recoveries(void)
+{
+    return (uint32_t)atomic_get(&p3_ppi_orphan_recoveries);
+}
+uint32_t p3_soft_uart_timer_sample_ms(void)
+{
+    unsigned int key = irq_lock();
+    uint32_t value = p3_timer_sample_total_ms;
+    if (p3_timer_sample_active) value += k_uptime_get_32() - p3_timer_sample_start_ms;
+    irq_unlock(key);
+    return value;
+}
+uint32_t p3_soft_uart_uarte_enabled_ms(void)
+{
+    unsigned int key = irq_lock();
+    uint32_t value = p3_uarte_enable_total_ms;
+    if (uart_prepared) value += k_uptime_get_32() - p3_uarte_enable_start_ms;
+    irq_unlock(key);
+    return value;
+}
 uint32_t p3_soft_uart_ppi_starts(void) { return (uint32_t)atomic_get(&p3_ppi_starts); }
 uint32_t p3_soft_uart_ppi_fallbacks(void) { return (uint32_t)atomic_get(&p3_ppi_fallbacks); }
 uint32_t p3_soft_uart_ppi_late_irqs(void) { return (uint32_t)atomic_get(&p3_ppi_late_irqs); }

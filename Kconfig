@@ -4,6 +4,13 @@ source "Kconfig.zephyr"
 
 menu "P3 prototype features"
 
+config P3_PPI_EDGE_START
+    bool "Hardware GPIOTE/PPI first-byte TIMER3 start"
+    default y
+    help
+      Disable for a controlled GPIO IRQ-only power comparison on the same board.
+      Does not change motor commands, Zigbee polling or full UARTE RX policy.
+
 config P3_UART_TX_ENABLE
     bool "ENABLE real Tuya P3 motor UART transmission (hardware test only)"
     default n

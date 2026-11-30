@@ -215,6 +215,10 @@
 #define P3_SESSION_GOAL_SILENCE_EXITS 0xF199U
 /* v42.0-50: software-only input-rail estimate from SAADC VDDH; NOT BAT+. */
 #define P3_SAADC_VDDH_CALIBRATED_MV 0xF19AU
+#define P3_PPI_ARMED 0xF19BU
+#define P3_PPI_ORPHAN_RECOVERIES 0xF19CU
+#define P3_TIMER_SAMPLE_MS 0xF19DU
+#define P3_UARTE_ENABLED_MS 0xF19EU
 
 LOG_MODULE_REGISTER(zigbee_blind, LOG_LEVEL_INF);
 
@@ -358,6 +362,10 @@ struct blind_device_context {
     zb_uint32_t ppi_starts;
     zb_uint32_t ppi_fallbacks;
     zb_uint32_t ppi_late_irqs;
+    zb_uint32_t ppi_armed;
+    zb_uint32_t ppi_orphan_recoveries;
+    zb_uint32_t timer_sample_ms;
+    zb_uint32_t uarte_enabled_ms;
     zb_uint32_t session_last_id;
     zb_uint32_t session_last_bytes;
     zb_uint32_t session_last_valid_frames;
@@ -400,7 +408,7 @@ static struct blind_device_context blind_ctx;
 static zb_uint8_t blind_manufacturer[] = {8, 'L','o','c','a','l','D','I','Y'};
 static zb_uint8_t blind_model[] = {11, 'P','3','-','N','R','F','5','2','8','4','0'};
 /* ZCL Basic SWBuildID (0x4000), length-prefixed ZCL character string. */
-static zb_uint8_t blind_sw_build_id[] = {7, '4', '2', '.', '0', '-', '5', '0'};
+static zb_uint8_t blind_sw_build_id[] = {7, '4', '2', '.', '0', '-', '5', '1'};
 static atomic_t zigbee_started;
 static atomic_t p3_update_pending;
 /* Local button counters must be declared before Zigbee attribute refresh. */
@@ -712,6 +720,10 @@ ZB_ZCL_SET_ATTR_DESC_M(P3_SESSION_WATCHDOG_EXITS, &blind_ctx.session_watchdog_ex
 ZB_ZCL_SET_ATTR_DESC_M(P3_SESSION_WATCHDOG_GOAL_NO_STOP, &blind_ctx.session_watchdog_goal_no_stop, ZB_ZCL_ATTR_TYPE_U32, ZB_ZCL_ATTR_ACCESS_READ_ONLY)
 ZB_ZCL_SET_ATTR_DESC_M(P3_SESSION_GOAL_SILENCE_EXITS, &blind_ctx.session_goal_silence_exits, ZB_ZCL_ATTR_TYPE_U32, ZB_ZCL_ATTR_ACCESS_READ_ONLY)
 ZB_ZCL_SET_ATTR_DESC_M(P3_SAADC_VDDH_CALIBRATED_MV, &blind_ctx.saadc_vddh_calibrated_mv, ZB_ZCL_ATTR_TYPE_U32, ZB_ZCL_ATTR_ACCESS_READ_ONLY)
+ZB_ZCL_SET_ATTR_DESC_M(P3_PPI_ARMED, &blind_ctx.ppi_armed, ZB_ZCL_ATTR_TYPE_U32, ZB_ZCL_ATTR_ACCESS_READ_ONLY)
+ZB_ZCL_SET_ATTR_DESC_M(P3_PPI_ORPHAN_RECOVERIES, &blind_ctx.ppi_orphan_recoveries, ZB_ZCL_ATTR_TYPE_U32, ZB_ZCL_ATTR_ACCESS_READ_ONLY)
+ZB_ZCL_SET_ATTR_DESC_M(P3_TIMER_SAMPLE_MS, &blind_ctx.timer_sample_ms, ZB_ZCL_ATTR_TYPE_U32, ZB_ZCL_ATTR_ACCESS_READ_ONLY)
+ZB_ZCL_SET_ATTR_DESC_M(P3_UARTE_ENABLED_MS, &blind_ctx.uarte_enabled_ms, ZB_ZCL_ATTR_TYPE_U32, ZB_ZCL_ATTR_ACCESS_READ_ONLY)
 ZB_ZCL_FINISH_DECLARE_ATTRIB_LIST;
 
 ZB_ZCL_DECLARE_IDENTIFY_ATTRIB_LIST(
@@ -1464,6 +1476,10 @@ int main(void)
             blind_ctx.ppi_starts = p3_soft_uart_ppi_starts();
             blind_ctx.ppi_fallbacks = p3_soft_uart_ppi_fallbacks();
             blind_ctx.ppi_late_irqs = p3_soft_uart_ppi_late_irqs();
+            blind_ctx.ppi_armed = p3_soft_uart_ppi_armed();
+            blind_ctx.ppi_orphan_recoveries = p3_soft_uart_ppi_orphan_recoveries();
+            blind_ctx.timer_sample_ms = p3_soft_uart_timer_sample_ms();
+            blind_ctx.uarte_enabled_ms = p3_soft_uart_uarte_enabled_ms();
             struct p3_session_snapshot session_stats;
             p3_session_diag_get(&session_stats);
             blind_ctx.session_last_id = session_stats.id;
