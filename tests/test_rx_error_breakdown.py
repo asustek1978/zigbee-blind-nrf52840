@@ -23,7 +23,7 @@ class RxBreakdownTest(unittest.TestCase):
         self.assertIn("NRF_UARTE0->TASKS_STARTRX = 1U", self.rx)
         self.assertIn("NRF_UARTE0->TASKS_STOPRX = 1U", self.rx)
         self.assertIn("p3_uart_disable();", self.rx)
-        self.assertIn("#define P3_ZIGBEE_POLL_INTERVAL_MS 1000U", self.main)
+        self.assertIn("#define P3_ZIGBEE_POLL_INTERVAL_MS 6000U", self.main)
         self.assertIn("zb_zdo_pim_set_long_poll_interval(P3_ZIGBEE_POLL_INTERVAL_MS)", self.main)
         self.assertNotIn("k_sleep(K_SECONDS(30))", self.main)
 

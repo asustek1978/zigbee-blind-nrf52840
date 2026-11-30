@@ -78,8 +78,8 @@ class TestRxFailureCauses(unittest.TestCase):
             "rx_phase = P3_RX_NEXT_START;",
         ):
             self.assertIn(invariant, self.rx)
-        self.assertIn("#define P3_ZIGBEE_POLL_INTERVAL_MS 1000U", self.main)
-        self.assertIn("blind_sw_build_id[] = {7, '4', '2', '.', '0', '-', '5', '1'}", self.main)
+        self.assertIn("#define P3_ZIGBEE_POLL_INTERVAL_MS 6000U", self.main)
+        self.assertIn("blind_sw_build_id[] = {7, '4', '2', '.', '0', '-', '5', '2'}", self.main)
         self.assertIn("result.battery = battery;", self.js)
 
     def test_existing_bad_stop_counters_preserved(self):

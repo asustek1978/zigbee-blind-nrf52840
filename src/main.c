@@ -33,13 +33,15 @@
 #include <zigbee/zigbee_app_utils.h>
 #include <zigbee/zigbee_error_handler.h>
 
+#include "p3_rx_idle_policy.h"
+
 #define BLIND_ENDPOINT 10
 #define BLIND_REPORT_RECORDS 8
-/* ZBOSS R23 minimum long poll is four quarter-seconds (1000 ms).
- * Five times faster than the previous 5000-ms sleepy Zigbee polling,
- * without changing to always-on-radio router behavior.
+/* v42.0-52 bench: 6s long poll for lower radio duty. Parent indirect
+ * message retention and STOP latency MUST be checked on actual Zigbee.
+ * Sleepy End Device remains enabled; fast-poll policy is untouched.
  */
-#define P3_ZIGBEE_POLL_INTERVAL_MS 1000U
+#define P3_ZIGBEE_POLL_INTERVAL_MS 6000U
 
 /* LocalDIY read-only Basic-cluster diagnostics. Standard lift/battery
  * reporting remains disabled until the physical motor semantics are proven.
@@ -408,7 +410,7 @@ static struct blind_device_context blind_ctx;
 static zb_uint8_t blind_manufacturer[] = {8, 'L','o','c','a','l','D','I','Y'};
 static zb_uint8_t blind_model[] = {11, 'P','3','-','N','R','F','5','2','8','4','0'};
 /* ZCL Basic SWBuildID (0x4000), length-prefixed ZCL character string. */
-static zb_uint8_t blind_sw_build_id[] = {7, '4', '2', '.', '0', '-', '5', '1'};
+static zb_uint8_t blind_sw_build_id[] = {7, '4', '2', '.', '0', '-', '5', '2'};
 static atomic_t zigbee_started;
 static atomic_t p3_update_pending;
 /* Local button counters must be declared before Zigbee attribute refresh. */
@@ -1257,7 +1259,7 @@ void zboss_signal_handler(zb_bufid_t bufid)
         signal == ZB_BDB_SIGNAL_STEERING) {
         if (signal_status == RET_OK) {
             /* v42.0-37: Zigbee parent buffers incoming commands while
-             * this battery End Device sleeps. Poll at 1-second intervals,
+             * this battery End Device sleeps. Poll at 6-second intervals,
              * the minimum ZBOSS long poll; always reapply after rejoin.
              * Once a command arrives, k_msgq_put wakes the UARTE1 TX
              * worker without waiting for an additional UART poll.
@@ -1321,12 +1323,9 @@ int main(void)
 
     zb_set_ed_timeout(ED_AGING_TIMEOUT_64MIN);
     zb_set_keepalive_timeout(ZB_MILLISECONDS_TO_BEACON_INTERVAL(30000));
-    /* Build 40 latency experiment: radio listening while idle instead of
-     * sleepy End Device parent polling. Keep Zigbee End Device role.
-     * Higher power draw is expected; restore build 39 to compare.
-     */
+    /* Keep sleepy End Device; use 6s long poll on successful join. */
     zigbee_configure_sleepy_behavior(true);
-    LOG_INF("P3 v42.0-10: Zigbee poll 5s, GPIO edge calibration button");
+    LOG_INF("P3 v42.0-52: Zigbee poll 6s, event-driven UART idle");
 
     zigbee_enable();
     atomic_set(&zigbee_started, 1);
@@ -1362,7 +1361,14 @@ int main(void)
     while (true) {
         uint8_t received = 0U;
         blind_ctx.uart_rx_attempts++;
-        rc = p3_soft_uart_read(&received, K_MSEC(100));
+        /* GPIO/TIMER byte delivery and command requests give the RX
+         * semaphore. In idle, the only scheduled wake is the existing
+         * diagnostics deadline (also bounds unowned TIMER3 recovery).
+         * p3_soft_uart_read keeps the 3ms service cadence while UARTE is on.
+         */
+        const uint32_t idle_wait_ms =
+            p3_rx_idle_wait_ms(k_uptime_get_32(), last_progress);
+        rc = p3_soft_uart_read(&received, K_MSEC(idle_wait_ms));
         if (rc == 1) {
             blind_ctx.stress_rx_bytes++;
             tuya_uart_note_rx_byte();
@@ -1392,7 +1398,7 @@ int main(void)
                 tuya_uart_set_rejected_count(parser.rejected);
             }
         } else if (rc == 0) {
-            /* No buffered data: sleep until GPIO/TIMER receives a byte. */
+            /* No byte: command wake, idle deadline or active RX service. */
         } else {
             blind_ctx.rx_error_count++;
             blind_ctx.rx_last_error = (uint32_t)(int32_t)rc;
@@ -1400,7 +1406,7 @@ int main(void)
             k_sleep(K_MSEC(1));
         }
         uint32_t now = k_uptime_get_32();
-        if ((uint32_t)(now - last_progress) >= 5000U) {
+        if (p3_rx_idle_wait_ms(now, last_progress) == 0U) {
             blind_ctx.stress_cycles++;
             blind_ctx.stress_ok++;
             blind_ctx.stress_elapsed_s = (now - started) / 1000U;

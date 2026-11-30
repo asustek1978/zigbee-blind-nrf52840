@@ -29,7 +29,7 @@ class TestRxStartStopMotion(unittest.TestCase):
         self.assertIn("NRF_UARTE0->TASKS_STOPRX = 1U", self.rx)
         self.assertIn("nrf_uarte_disable(NRF_UARTE0)", self.rx)
         self.assertIn("p3_uart_begin_dma();", self.rx)
-        self.assertIn("#define P3_ZIGBEE_POLL_INTERVAL_MS 1000U", self.main)
+        self.assertIn("#define P3_ZIGBEE_POLL_INTERVAL_MS 6000U", self.main)
         self.assertIn("zb_zdo_pim_set_long_poll_interval(P3_ZIGBEE_POLL_INTERVAL_MS)", self.main)
         self.assertNotIn("k_sleep(K_SECONDS(30))", self.main)
 

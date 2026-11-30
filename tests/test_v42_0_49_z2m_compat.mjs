@@ -47,6 +47,7 @@ assert.equal(fieldSelection({softwareBuildID: '42.0-48'}).length, 45);
 assert.equal(fieldSelection({softwareBuildID: '42.0-49'}).length, 46);
 assert.equal(fieldSelection({softwareBuildID: '42.0-50'}).length, 47);
 assert.equal(fieldSelection({softwareBuildID: '42.0-51'}).length, 51);
+assert.equal(fieldSelection({softwareBuildID: '42.0-52'}).length, 51);
 for (const name of ['ppi_armed', 'ppi_orphan_recoveries', 'timer_sample_ms', 'uarte_enabled_ms']) {
     assert.ok(!fieldSelection({softwareBuildID: '42.0-50'}).includes(name));
     assert.ok(fieldSelection({softwareBuildID: '42.0-51'}).includes(name));

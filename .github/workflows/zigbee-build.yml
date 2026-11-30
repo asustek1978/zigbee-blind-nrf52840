@@ -43,6 +43,7 @@ on:
       - experiment/v42-0-49-goal-silence-exit
       - experiment/v42-0-50-vddh-calibration
       - experiment/v42-0-51-ppi-timer3-power-recovery
+      - experiment/v42-0-52-event-rx-poll-6s
     paths:
       - '.github/workflows/zigbee-build.yml'
       - 'src/**'
@@ -236,6 +237,17 @@ jobs:
           PYTHONPATH=app/tools python3 -m unittest discover \
             -s app/tests -p 'test_v42_0_51_power_recovery.py' -v
 
+      - name: Test v42.0-52 RX deadline policy on host
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic -Iapp/include \
+            app/tests/test_p3_rx_idle_policy.c -o /tmp/test_p3_rx_idle_policy
+          /tmp/test_p3_rx_idle_policy
+
+      - name: Test v42.0-52 event-driven RX and 6s Zigbee poll source contract
+        run: |
+          PYTHONPATH=app/tools python3 -m unittest discover \
+            -s app/tests -p 'test_v42_0_52_event_rx.py' -v
+
       - name: Initialize Nordic Zigbee R23 v1.4.0 workspace
         run: |
           mkdir workspace
@@ -301,7 +313,7 @@ jobs:
           grep -qx '^CONFIG_PM_DEVICE=y' "$cfg" || { echo '::error::CONFIG_PM_DEVICE is not enabled'; exit 1; }
           grep -q 'p3_soft_uart_start()' app/src/main.c
           grep -q 'tuya_uart_set_rx_ready(true);' app/src/main.c
-          grep -q '#define P3_ZIGBEE_POLL_INTERVAL_MS 1000U' app/src/main.c
+          grep -q '#define P3_ZIGBEE_POLL_INTERVAL_MS 6000U' app/src/main.c
           grep -q 'zb_zdo_pim_set_long_poll_interval(P3_ZIGBEE_POLL_INTERVAL_MS);' app/src/main.c
           if grep -q 'k_sleep(K_SECONDS(30))' app/src/main.c; then
             echo '::error::Obsolete 30-second UART boot blackout remains'
@@ -472,22 +484,33 @@ jobs:
           path: diagnostic/
           if-no-files-found: warn
 
-      - name: Package P3-NRF52840 v42.0-51 PPI/TIMER3 power recovery BENCH-UNVERIFIED UF2
+      - name: Package P3-NRF52840 v42.0-52 event RX / 6s poll BENCH-UNVERIFIED UF2
         if: success() && steps.build.outcome == 'success'
         run: |
           set -euo pipefail
           mkdir -p release
-          cp build-nicenano/zephyr/zephyr.uf2 release/P3-NRF52840-v42-0-51-PPI-TIMER3-POWER-RECOVERY-BENCH-UNVERIFIED.uf2
+          cp build-nicenano/zephyr/zephyr.uf2 release/P3-NRF52840-v42-0-52-EVENT-RX-POLL-6S-BENCH-UNVERIFIED.uf2
           cp diagnostic/uf2_report.txt release/UF2_VALIDATION.txt
           cp build-nicenano/zephyr/.config release/zephyr.config
           git -C app rev-parse HEAD > release/SOURCE_COMMIT.txt
           (
             cd release
-            sha256sum P3-NRF52840-v42-0-51-PPI-TIMER3-POWER-RECOVERY-BENCH-UNVERIFIED.uf2 > SHA256SUMS.txt
-            test -s P3-NRF52840-v42-0-51-PPI-TIMER3-POWER-RECOVERY-BENCH-UNVERIFIED.uf2
+            sha256sum P3-NRF52840-v42-0-52-EVENT-RX-POLL-6S-BENCH-UNVERIFIED.uf2 > SHA256SUMS.txt
+            test -s P3-NRF52840-v42-0-52-EVENT-RX-POLL-6S-BENCH-UNVERIFIED.uf2
           )
-          python3 app/tools/check_uf2_layout.py release/P3-NRF52840-v42-0-51-PPI-TIMER3-POWER-RECOVERY-BENCH-UNVERIFIED.uf2
+          python3 app/tools/check_uf2_layout.py release/P3-NRF52840-v42-0-52-EVENT-RX-POLL-6S-BENCH-UNVERIFIED.uf2
           cat > release/READ_ME_FIRST.txt <<'EOF'
+          P3-NRF52840 v42.0-52 — EVENT-DRIVEN RX / 6S POLL BENCH ONLY
+          Parent: v42.0-51. Long poll 6000ms; keepalive 30000ms unchanged.
+          Replace fixed 100ms RX idle timeout with remaining time until
+          existing 5000ms diagnostics deadline. GPIO and motor requests
+          wake by semaphore; active UARTE0 service retains 3ms cadence.
+          Orphan TIMER3 recovery remains serviced, now bounded by 5s
+          in quiet idle plus scheduling latency. No new periodic timer.
+          v51 converter works unchanged (51 fields). Actual parent
+          buffering, command latency, STOP and current MUST be tested.
+          Bench motor #3 only, local physical STOP accessible.
+
           P3-NRF52840 v42.0-51 — PPI/TIMER3 POWER RECOVERY BENCH ONLY
           Source: v42.0-50; no motor commands, watchdog, target or ADC changes.
           TIMER3 STOP + SHUTDOWN (Nordic anomaly 78), atomic idle re-arm,
@@ -586,7 +609,7 @@ jobs:
 
           STOP is transmitted with at most 20ms prearm wait; other commands
           wait <=80ms. No new startup motor traffic, calibrations, retries.
-          Existing Zigbee poll remains 1000ms. No GPIO/pin changes needed.
+          Historical v43 Zigbee poll was 1000ms; v52 uses 6000ms. No GPIO/pin changes needed.
 
           SAFETY: compile and firmware checks are not a physical test.
           Bench with motor clear of obstruction and local STOP accessible.
@@ -597,11 +620,11 @@ jobs:
           Do not use this build unattended with a curtain attached.
           EOF
 
-      - name: Upload P3-NRF52840 v42.0-51 UNVERIFIED experimental UF2
+      - name: Upload P3-NRF52840 v42.0-52 UNVERIFIED experimental UF2
         if: success() && steps.build.outcome == 'success'
         uses: actions/upload-artifact@v6
         with:
-          name: P3-NRF52840-v42-0-51-PPI-TIMER3-POWER-RECOVERY-BENCH-UNVERIFIED-UF2
+          name: P3-NRF52840-v42-0-52-EVENT-RX-POLL-6S-BENCH-UNVERIFIED-UF2
           path: release/
           if-no-files-found: error
           retention-days: 30
