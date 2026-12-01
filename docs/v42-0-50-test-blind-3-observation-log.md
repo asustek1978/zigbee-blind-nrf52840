@@ -4,6 +4,37 @@ This is **test blind #3**, not kitchen right blind #1. Separate voltage
 calibration, motor battery gauge, counters, uptime and charging history.
 Firmware experiment: `v42.0-50`, nRF52840 HW-954.
 
+## New post-charge diagnostic — 2026-12-01 ~21:45 UTC+03:00 (blind #3 assumed from context)
+
+User measured **battery terminals = 4.157 V** and **HW-954/nRF power input = 4.071 V** by multimeter. This is a new post-boot diagnostic snapshot; `saadc_samples=1`, `saadc_last_ms=30006`, and all firmware command/UART/session counters are zero, so **do not compare those counters cumulatively with the prior uptime epoch**. The report does not establish whether the reboot was a reflash or normal power-cycle; do not assume.
+
+| Metric | Previously measured ~3.6 V | Newly measured ~4.1 V |
+|---|---:|---:|
+| Battery terminals (DMM) | 3687 mV | **4157 mV** |
+| HW-954 input (DMM) | 3598 mV | **4071 mV** |
+| Battery-to-board-input measured drop | 89 mV | **86 mV** |
+| nRF raw SAADC VDDH | 3500 mV | **3965 mV** |
+| nRF v42.0-50 calibrated VDDH | 3593 mV | **4070 mV** |
+| Raw SAADC minus board-input DMM | -98 mV | **-106 mV** |
+| Corrected SAADC minus board-input DMM | -5 mV | **-1 mV** |
+
+Additional current fields: `Battery=100%` (MCU field, possibly cached since no valid MCU frames), `Position=0%` (also not yet refreshed by MCU); `saadc_vdd_mv=3370`, `saadc_valid_mask=3`, `saadc_last_error=0`, `ppi_enabled=1`, `ppi_starts=0`, `tuya_frames_ok=0`, `hw_direct_enters=0`, `hw_direct_exits=0`, `session_total=0`, `watchdog=0`, `cmd_tx_ok=0`, LQI=116.
+
+**Interpretation:** #3 coefficient `3598/3505` is supported at two points
+near 3.6 and 4.1 V board-input voltage, with 1–5 mV observed error.
+Measurement coincidence is not proof of absolute precision to 1 mV
+or full-range accuracy. The battery terminal voltage and board input
+must not be conflated. The ~86–89 mV wiring/interface drop seen in
+these two snapshots should not be assumed fixed under motor load.
+
+**Observation status:** New post-charge **counter epoch** after reboot.
+Previous cumulative UART hardware errors=4, watchdog exits=2, Tuya
+rejected=1 and command timeout-no-target=1 still belong to previous
+epoch; currently zero because rebooted, not because faults were fixed.
+No valid motor UART frames or motor commands recorded since this
+reboot; do not conclude motor functional test has passed from this
+snapshot alone. Test #1 endurance remains separate and unchanged.
+
 ## Voltage calibration context
 
 - Initial multimeter **HW-954 input**: 3598 mV; nRF raw VDDH 3500 mV;
