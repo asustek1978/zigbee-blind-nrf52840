@@ -35,6 +35,56 @@ No valid motor UART frames or motor commands recorded since this
 reboot; do not conclude motor functional test has passed from this
 snapshot alone. Test #1 endurance remains separate and unchanged.
 
+## Post-reboot follow-up #2 — 2026-12-01, around 20 minutes from first sample
+
+This snapshot is for **test blind #3**, following the preceding
+~4.1 V post-charge snapshot within the **same new reboot epoch**.
+
+| Metric | First post-boot read | New read | Delta |
+|---|---:|---:|---:|
+| MCU DP13 Battery | 100% | 100% | unchanged |
+| Cover position | 0% | 72% | +72 pp (physical movement not established) |
+| Raw SAADC VDDH | 3965 mV | **3970 mV** | +5 mV |
+| v42.0-50 calibrated HW-954 input | 4070 mV | **4075 mV** | +5 mV |
+| nRF VDD | 3370 mV | 3375 mV | +5 mV |
+| SAADC samples | 1 | 3 | +2 |
+| SAADC last uptime | 30,006 ms | **1,230,011 ms** | +1,200,005 ms |
+| SAADC valid mask / error | 3 / 0 | 3 / 0 | valid |
+| Tuya frames OK / rejected | 0 / 0 | **137 / 0** | +137 / 0 |
+| RX framing / ring overflow | 0 / 0 | 0 / 0 | no new faults |
+| UART handoff / HW errors | 0 / 0 | 0 / 0 | no new faults |
+| PPI starts / fallbacks / late IRQs | 0 / 0 / 0 | 82 / 0 / 0 | +82 / 0 / 0 |
+| HW direct enters / exits / active | 0 / 0 / 0 | **2 / 2 / 0** | +2 / +2 / 0 |
+| HW direct max timeouts | 0 | 0 | unchanged |
+| Session last ID | 0 | **2** | +2 |
+| Session last bytes / valid frames | 0 / 0 | **435 / 0** | +435 / 0 |
+| Session last reason | 0 | **0** | unexpectedly NONE |
+| Session total | 0 | **0** | unexpectedly 0 |
+| STOP / goal-silence / watchdog exits | 0 / 0 / 0 | 0 / 0 / 0 | unchanged |
+| Commands queued / TX OK / failed | 0 / 0 / 0 | 0 / 0 / 0 | no firmware TX |
+| LQI | 116 | 112 | -4 |
+
+**Diagnostic coherence warning:** reported `hw_direct_exits=2` and
+`session_last_id=2` coexist with `session_total=0` and
+`session_last_reason=0`. Reading v42.0-50 sources `src/p3_session_diag.c`,
+`src/p3_soft_uart.c` and `src/main.c` shows session end is staged
+as pending and then published; `p3_session_diag_get` exposes the
+published snapshot and total in a common acquisition. In a single
+coherent acquisition, `last_id=2` with `total=0` is unexpected.
+Potential Zigbee2MQTT/ZCL cache or different read/update batches need
+checking. The source of discrepancy is **not established**; do not
+assume an actual UART fault or modify firmware based on this alone.
+Repeated `Refresh bench diagnostics` and continued trend should
+confirm or disprove persistence.
+
+The current post-charge DMM reference was **4071 mV** at HW-954
+input from an earlier moment, not a simultaneous reference for
+the current corrected **4075 mV**. Therefore do not quote +4 mV
+as a verified calibration error.
+
+No device commands or firmware changes performed; #1 endurance test
+continues separately.
+
 ## Voltage calibration context
 
 - Initial multimeter **HW-954 input**: 3598 mV; nRF raw VDDH 3500 mV;
