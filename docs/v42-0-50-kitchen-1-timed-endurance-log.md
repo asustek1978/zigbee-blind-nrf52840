@@ -137,6 +137,72 @@ post-charge voltage relaxation, load/temperature and battery gauge
 reporting are confounders. Continue normal automated use; no firmware
 or voltage-correction changes during the trial.
 
+## Checkpoint 3 — 2026-12-02, ~97 h 30 min after baseline ADC sample
+
+New user-supplied 47-field Zigbee2MQTT diagnostic snapshot for kitchen
+right blind **#1** on experimental v42.0-50 (no evidence of a firmware
+reflash since baseline). Time since original ADC sample based on device
+uptime: **374,431,862 − 23,430,118 = 351,001,744 ms =
+97 h 30 min 1.744 s (4 d 1 h 30 m)**. The actual battery-only
+interval is approximate unless charger disconnect time is established.
+
+| Parameter | Start | Previous #2 | Now #3 | Delta vs #2 |
+|---|---:|---:|---:|---:|
+| Motor MCU DP13 Battery | 100% | 100% | **50%** | -50 pp |
+| Cover position | 20% | 20% | 20% | 0 pp |
+| RAW SAADC VDDH | 3870 mV | 3765 mV | **3415 mV** | **-350 mV** |
+| Displayed firmware calibration (wrong for #1) | 3973 mV | 3865 mV | **3506 mV** | -359 mV |
+| **Offline estimated #1 input RAW +15 mV** | **3885 mV** | **3780 mV** | **3430 mV** | **-350 mV** |
+| nRF VDD | 3325 mV | 3324 mV | 3328 mV | +4 mV |
+| SAADC samples | 39 | 172 | **623** | +451 |
+| SAADC last uptime, ms | 23,430,118 | 103,230,509 | **374,431,862** | +271,201,353 ms (~75h20m) |
+| SAADC valid mask / last error | 3 / 0 | 3 / 0 | 3 / 0 | good |
+| Tuya frames OK / rejected | 888 / 0 | 1091 / 0 | **1700 / 1** | +609 / +1 |
+| RX framing errors | 0 | 0 | **4** | +4 |
+| RX bad STOP post exit 30s | 0 | 0 | **4** | +4 |
+| RX ring overflows | 0 | 0 | 0 | no new errors |
+| UART handoff / HW errors | 0 / 0 | 0 / 0 | **0 / 3** | +0 / +3 |
+| PPI starts / fallbacks / late IRQs | 287 / 0 / 0 | 338 / 0 / 0 | **494 / 2 / 0** | +156 / +2 / 0 |
+| HW direct enters / exits / active | 9 / 9 / 0 | 11 / 11 / 0 | **17 / 17 / 0** | +6 / +6 / 0 |
+| Session total | 9 | 11 | **17** | +6 |
+| STOP / goal-silence / watchdog exits | 5 / 2 / 2 | 6 / 3 / 2 | **9 / 6 / 2** | +3 / +3 / **0** |
+| Cmd queued / TX OK / failed | 14 / 14 / 0 | 16 / 16 / 0 | **22 / 22 / 0** | +6 / +6 / 0 |
+| Position reported / STOP reported | 7 / 2 | 9 / 2 | **15 / 2** | +6 / 0 |
+| Command timeouts no report / no target | 0 / 0 | 0 / 0 | 0 / 0 | no new timeouts |
+| Linkquality | 142 | 134 | 120 | -14 |
+
+Latest session #17: last reason STOP guard (1), last STOP=1,
+last goal=1, last target=80, DP3=80, 50 valid frames, 735 DMA bytes,
+54 ms last silence.
+
+### Interpretation
+
+- **Battery gauge now 50%,** accompanied by a large drop of the #1
+  estimated board-input voltage from 3885 mV at start to 3430 mV now
+  (−455 mV). Follow near-term voltage, motor torque, low-power cutoffs
+  and command success; do not linearly extrapolate time to zero.
+- **New UART RX anomalies:** 4 software invalid STOP bits (all marked
+  post-exit within 30 s), 3 UART hardware errors, 2 PPI fallback starts
+  and 1 Tuya rejected frame. This breaks the earlier zero-error trend,
+  but does not by itself prove a motor control failure. Capture deltas
+  and correlation with movements/voltage. No overflows or handoff
+  errors.
+- **No new 120s watchdog** since baseline: remains 2. New 6 RX sessions
+  all closed with 3 STOP guard and 3 Goal + Silence; direct RX idle.
+- All six additional motor UART TX succeeded and all six resulted in
+  passive matched position reports; no command timeout was recorded.
+- Firmware's `saadc_vddh_calibrated_mv=3506` remains **invalid for board
+  #1**: still using board #3's coefficient. For cross-check use RAW
+  **3415 mV +15 = ~3430 mV** as *unverified current meter estimate*.
+  Last DMM spot-check #1 was at much higher voltage; no simultaneous
+  meter measurement with this new reading.
+- Continue **normal usage**, not artificial extra movements; recharge
+  before unsafe overdischarge or when the motor fails. Consider
+  verifying voltage with DMM directly at HW-954 input, if convenient,
+  to validate that +15 mV remains appropriate at the low point.
+- This test uses manual Zigbee2MQTT snapshots; these figures were
+  provided by the user, not fetched directly from Home Assistant.
+
 ## Calibration caveat
 
 - #3 reference coefficient is 3598/3505 (~+2.65%). The same coefficient
