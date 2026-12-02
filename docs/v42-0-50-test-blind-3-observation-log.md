@@ -85,6 +85,61 @@ as a verified calibration error.
 No device commands or firmware changes performed; #1 endurance test
 continues separately.
 
+## 2026-12-02 — 24-hour follow-up (test blind #3; same reboot epoch)
+
+User supplied an updated Zigbee2MQTT diagnostics snapshot. Identified as blind #3 by
+conversation context; no device hardware identifier was supplied in the paste.
+The `saadc_last_ms` difference from the previous snapshot is **86,400,421 ms**
+(**24 h + 0.421 s** of device uptime). This confirms no observed reset between
+these ADC samples but is not independently verified unplugged-battery runtime.
+
+| Metric | Previous post-reboot snapshot | New snapshot | Delta |
+|---|---:|---:|---:|
+| MCU DP13 Battery | 100% | 100% | unchanged |
+| Raw SAADC VDDH | 3970 mV | **3900 mV** | **-70 mV** |
+| v42.0-50 calibrated HW-954 input (blind #3) | 4075 mV | **4003 mV** | **-72 mV** |
+| nRF VDD | 3375 mV | 3374 mV | -1 mV |
+| SAADC samples | 3 | 147 | +144 |
+| SAADC last uptime | 1,230,011 ms | **87,630,432 ms** | +86,400,421 ms |
+| SAADC valid mask / error | 3 / 0 | 3 / 0 | good |
+| Tuya frames OK / rejected | 137 / 0 | **966 / 0** | +829 / 0 |
+| RX framing errors / overflows | 0 / 0 | 0 / 0 | unchanged |
+| UART handoff / HW errors | 0 / 0 | 0 / 0 | unchanged |
+| PPI starts / fallbacks / late IRQs | 82 / 0 / 0 | **288 / 0 / 0** | +206 / 0 / 0 |
+| HW direct enters / exits / active | 2 / 2 / 0 | **12 / 12 / 0** | +10 / +10 / 0 |
+| Session last ID | 2 | 12 | +10 |
+| Session last reason | 0 (inconsistent earlier) | **5, Goal + Silence** | corrected/coherent |
+| Session total | 0 (inconsistent earlier) | **12** | now coherent |
+| STOP / goal-silence / watchdog exits | 0 / 0 / 0 | **6 / 6 / 0** | 12 sessions explained |
+| Cmd queued / TX OK / failed | 0 / 0 / 0 | **12 / 12 / 0** | +12 / +12 / 0 |
+| Position reported | 0 | **12** | +12 |
+| Command timeouts no report / no target | 0 / 0 | 0 / 0 | unchanged |
+| LQI | 112 | 120 | +8 |
+
+The last session ID 12 had 104 parser-valid frames, 1497 observed DMA bytes,
+`last_target=100`, `last_dp3=100`, `last_goal=1`,
+`last_stop=0`, `last_silence_ms=3006`, and `last_reason=5`.
+
+**Assessment:** Current post-reboot epoch is clean so far. 12 successful
+UART TX and 12 reported position matches; no rejected Tuya frames, UART
+hardware errors, RX watchdogs, PPI fallbacks or motor-command timeouts.
+`hw_direct_active=0` confirms low-power hybrid idle at snapshot time.
+The earlier inconsistent session ledger snapshot did not persist at this read:
+`session_total=12 = stop_guard(6) + goal_silence(6)`.
+Potential intermittent multi-batch/cache issue not conclusively diagnosed.
+
+The calibrated input-rail estimate declined 72 mV over 24h; the MCU
+battery gauge still reads 100%. Battery state-of-charge, drain current
+and remaining run time **cannot** be inferred from this alone.
+The earlier DMM measurement at HW-954 was 4071 mV at another time;
+there is no simultaneous fresh multimeter measurement to validate 4003 mV.
+Previous faults (4 HW UART errors, 2 watchdogs, etc.) occurred in a
+**different, pre-reboot counter epoch**; their absence here does not
+retroactively erase those observations.
+
+No new device command, reflash or calibration modification was performed.
+Kitchen right blind #1 endurance test remains a separate record.
+
 ## Voltage calibration context
 
 - Initial multimeter **HW-954 input**: 3598 mV; nRF raw VDDH 3500 mV;
