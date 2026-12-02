@@ -4,9 +4,40 @@ This is **test blind #3**, not kitchen right blind #1. Separate voltage
 calibration, motor battery gauge, counters, uptime and charging history.
 Firmware experiment: `v42.0-50`, nRF52840 HW-954.
 
+## Confirmed start of timed autonomy test (user clarification, 2026-12-02)
+
+**Test blind #3 was fully charged, flashed with new v42.0-50 firmware,
+and then deliberately put into a time-based autonomy test.** This is
+confirmed by the user. Prior notes expressing doubt about whether a
+battery test had been started have been superseded. The user corrected
+an earlier assistant statement questioning the 24-hour test.
+
+- **T0 reference:** approximately **2026-12-01 21:45 UTC+03:00**, the
+  first post-charge post-flash baseline snapshot, not an independently
+  recorded charger-disconnect timestamp to the minute.
+- **Baseline:** battery terminals DMM 4157 mV; HW-954 input DMM 4071 mV;
+  SAADC raw 3965 mV; calibrated #3 input estimate 4070 mV; DP13 100%;
+  `saadc_samples=1`, `saadc_last_ms=30006`, `session_total=0`.
+- **~24h result:** sample uptime increased from 1,230,011 ms (Dec 1
+  later snapshot) to 87,630,432 ms (Dec 2 snapshot) = 24h + 0.421s;
+  corrected input estimate declined **4075 -> 4003 mV (-72 mV)**,
+  DP13 remained 100%, 12 motor commands were transmitted and all
+  12 had position reports, and no new watchdog/UART errors arose.
+- The full interval from first baseline sample to Dec 2 sample is
+  **87,600,426 ms (24h 20m 0.426s)** of device uptime. Reflashing
+  created a new counter epoch; prior counter history is excluded.
+- Test is on a freshly charged accumulator, under normal operation.
+  The exact charging-cable disconnect minute wasn't separately recorded,
+  but the user's confirmation establishes this as an intentional
+  autonomous-runtime test, not an undefined post-charge observation.
+- Do not use the 100% MCU gauge alone to estimate remaining runtime;
+  actual battery endpoint will need later voltage, MCU behavior and
+  safe cutoff observations.
+
+
 ## New post-charge diagnostic — 2026-12-01 ~21:45 UTC+03:00 (blind #3 assumed from context)
 
-User measured **battery terminals = 4.157 V** and **HW-954/nRF power input = 4.071 V** by multimeter. This is a new post-boot diagnostic snapshot; `saadc_samples=1`, `saadc_last_ms=30006`, and all firmware command/UART/session counters are zero, so **do not compare those counters cumulatively with the prior uptime epoch**. The report does not establish whether the reboot was a reflash or normal power-cycle; do not assume.
+User measured **battery terminals = 4.157 V** and **HW-954/nRF power input = 4.071 V** by multimeter. This is a new post-boot diagnostic snapshot; `saadc_samples=1`, `saadc_last_ms=30006`, and all firmware command/UART/session counters are zero, so **do not compare those counters cumulatively with the prior uptime epoch**. **Later user clarification:** the device had just been fully charged and reflashed with v42.0-50 to start the timed test.
 
 | Metric | Previously measured ~3.6 V | Newly measured ~4.1 V |
 |---|---:|---:|
@@ -91,7 +122,7 @@ User supplied an updated Zigbee2MQTT diagnostics snapshot. Identified as blind #
 conversation context; no device hardware identifier was supplied in the paste.
 The `saadc_last_ms` difference from the previous snapshot is **86,400,421 ms**
 (**24 h + 0.421 s** of device uptime). This confirms no observed reset between
-these ADC samples but is not independently verified unplugged-battery runtime.
+these ADC samples. **User subsequently confirmed that the device had been fully charged and reflashed to start an autonomy test; see the confirmed T0 note above.**
 
 | Metric | Previous post-reboot snapshot | New snapshot | Delta |
 |---|---:|---:|---:|
