@@ -203,6 +203,66 @@ last goal=1, last target=80, DP3=80, 50 valid frames, 735 DMA bytes,
 - This test uses manual Zigbee2MQTT snapshots; these figures were
   provided by the user, not fetched directly from Home Assistant.
 
+## Power optimization audit — 2026-12-02, user considers 4 days to 50% inadequate
+
+The user explicitly states **four days to reported 50% battery is much
+too short**; prior comparison with original WBR3 1–2 days is not an
+acceptable target. Aim for multiweek endurance where feasible, after
+measuring actual electrical loads. **Do not assume 50% gauge maps to
+50% remaining stored energy.**
+
+Read **actual v42.0-50 source** on experimental branch:
+
+1. `src/main.c` defines
+   `P3_ZIGBEE_POLL_INTERVAL_MS 1000U` and applies it with
+   `zb_zdo_pim_set_long_poll_interval()` following successful
+   reboot/rejoin. **This branch is NOT running the previously discussed
+   6000 ms interval**, even though the user had requested 6s for battery
+   experiments. 1s means nominally 86,400 long polls/day vs 14,400
+   at 6s (subject to ZBOSS scheduling and bursts).
+2. The main RX loop calls `p3_soft_uart_read(&received,
+   K_MSEC(100))`. In `src/p3_soft_uart.c` idle mode
+   `k_sem_take(&p3_soft_rx_sem, timeout)` waits at most 100 ms,
+   i.e. **up to ten periodic wakeups per second** and
+   ~864,000/day, even without MCU traffic. The active UARTE
+   branch uses a shorter 3ms service wait. Evaluate replacing idle
+   periodic timeouts with an event-driven (or markedly longer)
+   wait, keeping RX event servicing and packet correctness intact.
+3. `prj.conf` has `CONFIG_TICKLESS_KERNEL=y` and
+   `CONFIG_PM_DEVICE=y`, but tickless alone does not demonstrate
+   microamp sleep or guarantee no regulator/MCU/board current draw.
+4. `src/p3_power_diag.c` measures SAADC every 600,000 ms
+   (10 minutes), unlikely to explain the entire drain without
+   measured evidence.
+
+Potential confounders:
+- The #1 trial started with **3.884 V at HW-954 input**, while
+  #3 after a documented full charge was **4.071 V at board input**
+  and **4.157 V at the battery terminals**. These are different
+  devices; do not infer identical charger cutoff or battery chemistry
+  without direct #1 battery-terminal measurement. #1 MCU reported
+  100% at start but this was not independent verification of
+  full cell charge.
+- #1 now has RAW SAADC 3415 mV, estimated HW-954 input **3430 mV**,
+  DP13 50%; voltage-to-SoC inference unreliable without battery
+  chemistry/load/measurements.
+- Four RX framing errors, three UART hardware errors and two
+  PPI fallbacks appeared since prior snapshot; possible physical
+  noise/no voltage margin, but no proof of energy causation.
+
+**Next steps:** Keep current v42.0-50 endurance test as baseline;
+record battery voltage, percentage, motion confirmation and
+error deltas. For the NEXT controlled test firmware, change one
+thing at a time: (a) consider ZB long poll 6000ms in a test build
+with command latency validation; (b) reduce or eliminate the
+100ms idle RX-loop timeout without breaking RX service and
+hardware-motion watchdog; (c) measure **actual standby current
+at battery, nRF board and motor electronics**, preferably with
+a suitable shunt/measurement system, with motor idle versus
+moving and Zigbee joined versus disconnected. Verify physical
+position calibration after restart. **No code change, reflash
+or Home Assistant command executed during this audit.**
+
 ## Calibration caveat
 
 - #3 reference coefficient is 3598/3505 (~+2.65%). The same coefficient
