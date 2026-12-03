@@ -171,6 +171,66 @@ retroactively erase those observations.
 No new device command, reflash or calibration modification was performed.
 Kitchen right blind #1 endurance test remains a separate record.
 
+## 2026-12-03 — ~49-hour endurance checkpoint (#3)
+
+New user-pasted Zigbee2MQTT diagnostic snapshot; attribution to **test blind
+#3** established by continuous monotonic uptime, counters and voltage from
+the Dec 2 #3 data. No new firmware flash or reset indicated by data.
+Device-uptime since the first ~30s post-flash baseline sample:
+`177630862-30006=177600856 ms` = **49h 20m 0.856s**.
+Since previous Dec 2 sample: `177630862-87630432=90000430 ms`
+= **25h 0.430s**. These are sample-to-sample time intervals,
+not separately logged exact charger-disconnect timestamps.
+
+| Metric | Baseline Dec 1 | Dec 2 | Dec 3 | Change since Dec 2 |
+|---|---:|---:|---:|---:|
+| Motor DP13 battery | 100% | 100% | **100%** | unchanged |
+| User-facing position | 0% | not supplied | **0%** | — |
+| Raw SAADC VDDH | 3965 mV | 3900 mV | **3870 mV** | **-30 mV** |
+| Corrected #3 HW-954 input | 4070 mV | 4003 mV | **3973 mV** | **-30 mV** |
+| nRF VDD | 3370 mV | 3374 mV | 3375 mV | +1 mV |
+| SAADC samples | 1 | 147 | **297** | +150 |
+| SAADC last uptime | 30,006 ms | 87,630,432 ms | **177,630,862 ms** | +90,000,430 ms |
+| SAADC valid mask / last error | 3 / 0 | 3 / 0 | 3 / 0 | valid |
+| Tuya frames OK / rejected | 0 / 0 | 966 / 0 | **1889 / 1** | +923 / +1 |
+| RX software framing errors / ring overflow | 0 / 0 | 0 / 0 | 0 / 0 | unchanged |
+| RX bad STOP within 30s after exit | 0 | 0 | 0 | unchanged |
+| UART handoff errors / HW errors | 0 / 0 | 0 / 0 | 0 / 0 | unchanged |
+| PPI starts / fallbacks / late IRQs | 0 / 0 / 0 | 288 / 0 / 0 | **544 / 1 / 0** | +256 / +1 / 0 |
+| HW direct enters / exits / active | 0 / 0 / 0 | 12 / 12 / 0 | **23 / 23 / 0** | +11 / +11 / 0 |
+| Session total | 0 | 12 | **23** | +11 |
+| STOP guard / goal-silence / watchdog exits | 0 / 0 / 0 | 6 / 6 / 0 | **11 / 12 / 0** | +5 / +6 / 0 |
+| Commands queued / TX OK / failed | 0 / 0 / 0 | 12 / 12 / 0 | **24 / 24 / 0** | +12 / +12 / 0 |
+| Position reported | 0 | 12 | **23** | +11 |
+| Command timeout no report / no target | 0 / 0 | 0 / 0 | 0 / 0 | unchanged |
+| Linkquality | 116 | 120 | 120 | unchanged |
+
+Last published session #23: `last_reason=5` (Goal + Silence),
+`last_stop=0`, `last_goal=1`, target=100%, motor DP3=100%,
+`last_silence_ms=3006`, 104 parser-valid frames, 1497 observed
+DMA bytes. **UI cover position=0% while session target/DP3=100%**:
+may be a deliberate inversion of motor/cover coordinates or snapshots
+from different events; don't assert physical mismatch without device
+confirmation.
+
+**Interpretation:** #3 corrected HW-954 input estimate fell **97 mV**
+from its initial 4070 mV baseline after ~49h20m, and only 30 mV in
+the latest 25h (previous day -72 mV). This trend is not a reliable
+linear capacity or runtime predictor. The MCU battery gauge still
+reports 100%; may be coarse/lagged.
+The current epoch reports 0 RX hardware errors, 0 watchdog exits,
+0 software framing errors and no TX failures/timeouts; one rejected
+Tuya frame and one PPI fallback appeared during last interval.
+All 23 RX sessions accounted for as STOP(11)+GoalSilence(12), idle
+HW RX active=0. 24 successful motor UART transmissions and 23
+passive matching-position confirmations, with no report timeouts;
+do not infer the remaining TX was physically unsuccessful or that
+all 24 commands were confirmed.
+
+**No new DMM reading** at current voltage, firmware remains
+v42.0-50, and no new motor commands/flash/calibration changes were
+performed to prepare this log. Test #1 is independent.
+
 ## Voltage calibration context
 
 - Initial multimeter **HW-954 input**: 3598 mV; nRF raw VDDH 3500 mV;
