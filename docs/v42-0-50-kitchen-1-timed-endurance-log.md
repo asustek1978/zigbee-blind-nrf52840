@@ -263,6 +263,72 @@ moving and Zigbee joined versus disconnected. Verify physical
 position calibration after restart. **No code change, reflash
 or Home Assistant command executed during this audit.**
 
+## Checkpoint 4 — 2026-12-03, ~122 h 20 min after baseline ADC sample
+
+New manually provided Zigbee2MQTT diagnostic for kitchen **blind #1**
+running v42.0-50. Device ADC uptime rose from 374,431,862 ms in
+checkpoint 3 to **463,832,327 ms**: **89,400,465 ms (24h 50m 0.465s)**.
+Since baseline ADC at 23,430,118 ms, the elapsed uptime is
+**440,402,209 ms (122h 20m 2.209s; ~5d 2h 20m)**.
+This is uptime between telemetry snapshots, *not* independently metered
+current or exact charger-disconnection time.
+
+| Parameter | Start | Previous #3 | Now #4 | Delta vs #3 |
+|---|---:|---:|---:|---:|
+| Motor MCU DP13 Battery | 100% | 50% | **30%** | **-20 pp** |
+| Cover position | 20% | 20% | 20% | unchanged |
+| RAW SAADC VDDH | 3870 mV | 3415 mV | **3360 mV** | **-55 mV** |
+| Firmware v50 board-#3 calibration (NOT valid for #1) | 3973 mV | 3506 mV | **3449 mV** | -57 mV |
+| **Offline estimated #1 input RAW +15 mV** | **3885 mV** | **3430 mV** | **3375 mV** | **-55 mV** |
+| nRF VDD | 3325 mV | 3328 mV | **3326 mV** | -2 mV |
+| SAADC samples | 39 | 623 | **772** | +149 |
+| SAADC last uptime, ms | 23,430,118 | 374,431,862 | **463,832,327** | +89,400,465 |
+| SAADC valid mask / last error | 3 / 0 | 3 / 0 | **3 / 0** | valid |
+| Tuya frames OK / rejected | 888 / 0 | 1700 / 1 | **1903 / 1** | +203 / 0 |
+| RX software framing errors | 0 | 4 | **8** | **+4** |
+| RX bad STOP within 30s after exit | 0 | 4 | **8** | **+4** |
+| RX ring overflows | 0 | 0 | **0** | no errors |
+| UART handoff / HW errors | 0 / 0 | 0 / 3 | **0 / 3** | 0 / 0 |
+| PPI starts / fallbacks / late IRQs | 287 / 0 / 0 | 494 / 2 / 0 | **550 / 4 / 0** | +56 / **+2** / 0 |
+| HW direct enters / exits / active | 9 / 9 / 0 | 17 / 17 / 0 | **19 / 19 / 0** | +2 / +2 / 0 |
+| Session total | 9 | 17 | **19** | +2 |
+| STOP / goal-silence / watchdog exits | 5 / 2 / 2 | 9 / 6 / 2 | **10 / 7 / 2** | +1 / +1 / **0** |
+| Commands queued / TX OK / failed | 14 / 14 / 0 | 22 / 22 / 0 | **24 / 24 / 0** | +2 / +2 / 0 |
+| Position reported / STOP reported | 7 / 2 | 15 / 2 | **17 / 2** | +2 / 0 |
+| Command timeouts no report / no target | 0 / 0 | 0 / 0 | **0 / 0** | unchanged |
+| Linkquality | 142 | 120 | **131** | +11 |
+
+Latest session #19: `last_reason=1` STOP guard, `last_stop=1`,
+`last_goal=1`, target=80, DP3=80, `last_silence_ms=142`,
+49 valid parser frames, 720 EasyDMA bytes. Session exit causes
+account for all 19: 10 STOP + 7 GoalSilence + 2 watchdog.
+
+**Assessment:** reported battery has fallen from 50% to **30%** in
+the latest ~24h50m, and board-input voltage estimate is **3375 mV**.
+There is not enough evidence to extrapolate run time to empty: DP13
+gauge may be coarse/nonlinear, initial #1 "100%" was not necessarily
+fully charged (initial board rail only ~3885 mV), and voltage under
+motor load may sag. This is poor autonomy for the intended multiweek
+goal. Motor MCU still confirms both newly transmitted targets,
+all full RX sessions exited, and there are no new watchdogs, handoff
+errors, hardware errors or command timeouts.
+
+**New RX issues:** software framing STOP errors increased 4→8, all
+classified within 30s of RX exit, and PPI fallback count 2→4.
+These are real diagnostic observations, not proof of motion failure
+or cause of battery drain. Observe whether their incidence worsens
+as supply declines.
+
+**Recommended user action:** maintain normal operation only if motor
+is behaving; check battery-terminal and HW-954-input voltage using
+multimeter at rest (charger disconnected), monitor next checkpoint
+at 20% or within a day, avoid repeated stress movements and
+excessive Li-ion discharge, and terminate/recharge if motion weakens
+or supply falls abnormally. No reflash or automation change during
+the baseline endurance test. v42.0-50 still has 1000ms Zigbee poll and
+100ms idle RX-loop timeout; proposed software optimizations are for
+a later *separate* tested build, not for modifying the current test.
+
 ## Calibration caveat
 
 - #3 reference coefficient is 3598/3505 (~+2.65%). The same coefficient
