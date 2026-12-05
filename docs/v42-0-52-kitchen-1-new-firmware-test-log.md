@@ -221,6 +221,44 @@ of v42.0-52 current draw or power savings**.
 - Historical measurement details belong in the older
   [v42.0-50 blind #1 endurance log](../docs/v42-0-50-kitchen-1-timed-endurance-log.md)
   on the `experiment/v42-0-50-vddh-calibration` branch.
-- **No post-upgrade (v42.0-52) current measurement yet**: an equivalent
-  reading is needed before comparing firmware energy use.
+- **Post-upgrade v42.0-52 clamp indication now supplied**: 0.02–0.08 A;
+  see the subsequent entry. It does not by itself establish accurate standby-current savings.
+
+
+## First clamp-current observation on v42.0-52 — 2026-12-05 ~15:41 UTC+03:00
+
+User provided follow-up current range **0.02–0.08 A (20–80 mA)**
+after explicitly clarifying that the *previous* clamp readings were on
+v42.0-50. The conversational context makes this the **new v42.0-52
+observation for kitchen right blind #1**, taken with the same clamp
+meter approach; the user did not separately supply instrument resolution,
+zero-offset drift, an exact sampling duration, or a continuous logger
+trace.
+
+| Device firmware | Apparent no-motion clamp indication |
+|---|---|
+| v42.0-50 (older video) | **0.03–0.08 A** (30–80 mA) |
+| v42.0-52 (new user report) | **0.02–0.08 A** (20–80 mA) |
+
+The lowest displayed reading decreased by **10 mA**, while the upper
+reading stayed **80 mA**. **Do not conclude an actual standby current
+reduction from these ranges**, and do not claim new v42.0-52
+current consumption was measured to microamp precision. A clamp meter
+at tens of milliamps DC can have nontrivial zero-offset drift and
+resolution error; the user has already confirmed that **exactly one
+battery conductor** was encircled. No need to ask again.
+
+Illustration *if* 20–80mA were constant battery current (NOT verified):
+- 20mA -> 480mAh/day, ideal 2000mAh/20mA = 100h = 4.17 days.
+- 80mA -> 1920mAh/day, ideal 2000mAh/80mA = 25h = 1.04 days.
+These hypothetical values illustrate that tens of milliamps
+continuously would be too high for a multiweek target,
+not proof of actual endurance for either firmware.
+
+For a valid v50 vs v52 comparison, prioritize **stable motor-stopped
+battery current measured with a low-offset in-series ammeter
+or appropriately sized shunt logger**, same hardware and charging
+conditions; log minimum, stable average, peaks and a few minutes of
+time series. Motor-running ~0.5A was recorded **only on v42.0-50**.
+No new motor commands or firmware changes were made to record this.
 
