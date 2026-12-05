@@ -4,6 +4,9 @@ This is **test blind #3**, not kitchen right blind #1. Separate voltage
 calibration, motor battery gauge, counters, uptime and charging history.
 Firmware experiment: `v42.0-50`, nRF52840 HW-954.
 
+**Battery nominal capacity confirmed by user:** **1800 mAh** for blind **#3**. This is a label/rated capacity, not a measured delivered capacity. For a 14-day complete cycle the mean total battery current would need to be about 1800/(14*24) = **5.36 mA** (if usable capacity equals rated capacity); for 10–20 days, 7.5–3.75 mA. Voltage and MCU DP13% telemetry cannot establish real average current; the earlier 10–20 day forecast is a tentative heuristic, not validated by voltage curve. Blind #1 has a separate **2000 mAh** rated pack.
+
+
 ## Confirmed start of timed autonomy test (user clarification, 2026-12-02)
 
 **Test blind #3 was fully charged, flashed with new v42.0-50 firmware,
