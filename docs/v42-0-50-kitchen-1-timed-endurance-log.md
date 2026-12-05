@@ -332,6 +332,47 @@ the baseline endurance test. v42.0-50 still has 1000ms Zigbee poll and
 100ms idle RX-loop timeout; proposed software optimizations are for
 a later *separate* tested build, not for modifying the current test.
 
+## Fresh multimeter measurement — battery 4.070 V, nRF input 3.837 V (user follow-up)
+
+User supplied an independent two-point voltage check on kitchen blind
+**#1**: **4.070 V at the battery terminals** and **3.837 V at the
+nRF52840 board**. Assuming measurements were at roughly the same
+time and the board reading denotes its power input rather than a
+regulated 3.3 V rail, the difference is
+**4.070 - 3.837 = 0.233 V (233 mV, 5.72% of cell voltage)**.
+
+This is NOT a simultaneous SAADC-vs-multimeter calibration
+check. The preceding #1 snapshot at 30% MCU gauge recorded raw SAADC
+**3.360 V** and offline HW-954 input estimate **3.375 V**.
+The latest board-input multimeter **3.837 V** is
+**462 mV higher** than that previous offline board-input estimate,
+and 477 mV above the previous raw SAADC. The samples were taken
+at different times and possibly under different charging/load
+conditions; this is **not a credible continuing monotonic
+discharge slope** without explanation. Do not silently overwrite
+the previous 30% time-series point or assume a recharge was made.
+Likewise, neither the previous MCU `Battery=30%` nor the new
+4.070 V battery-terminal reading alone establishes true state of
+charge or usable remaining capacity.
+
+**Key question for further measurement:** Was the charger connected
+or the battery recently charged between the previous telemetry
+and these DMM readings? Verify the two DMM readings were nearly
+simultaneous with the motor idle, charging disconnected, and
+identify the exact nRF test point. For diagnostic localization,
+repeat the cell and board input voltages under motor motion if
+safe; compare the power path/components and wiring for a
+consistent ~233 mV voltage drop. The drop is NOT the previously
+derived SAADC calibration offset (+15 mV) and should not be
+compensated in code. The differential may be from a diode,
+protection circuit, connectors, wiring or load; the actual
+circuit and current have not been independently measured.
+
+**Action:** observation logged only; no firmware/charger/motor
+action or test status assumption. Before projecting #1
+battery duration, reconcile charging state and fresh concurrent
+Zigbee diagnostic.
+
 ## Calibration caveat
 
 - #3 reference coefficient is 3598/3505 (~+2.65%). The same coefficient
