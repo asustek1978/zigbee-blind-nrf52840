@@ -8,6 +8,9 @@
   note the later timestamp for an accurate runtime.
 - **Device:** #1 kitchen right P3, nRF52840 HW-954, experimental firmware
   v42.0-50. #2 kitchen left stays on v41.3.
+
+- **Battery nominal capacity confirmed by user (later clarification): 2000 mAh for #1**. Test blind #3 has a different **1800 mAh** nominal pack. These are rated, not independently measured usable capacities; do not infer consumed mAh from DP13% directly.
+
 - **Objective:** battery runtime and receive/control reliability under
   NORMAL daily operation, not a 16-command/day stress test.
 - **Test regime:** normal existing Home Assistant open/close automations
