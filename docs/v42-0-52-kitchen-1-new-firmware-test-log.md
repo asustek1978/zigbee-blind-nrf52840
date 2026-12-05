@@ -98,3 +98,65 @@ User supplied Zigbee2MQTT `Refresh bench diagnostics` values.
   firmware fully validated.
 - Logging only: **no code change, reflash, Home Assistant actuation,
   or charging initiated by the assistant**.
+
+## Second post-flash snapshot — 20.5 min uptime (same v42.0-52 epoch)
+
+User pasted follow-up Zigbee2MQTT state after **600,003 ms (~10m)** beyond the
+initial 630,009 ms ADC point. At this snapshot `saadc_last_ms=1,230,012`
+and `saadc_samples=3`, so **no reset is evident**. All UART TX/RX/session
+counters remained unchanged.
+
+| Metric | First snapshot | Second snapshot | Delta |
+|---|---:|---:|---:|
+| UI cover position | 100% | 100% | unchanged |
+| **Displayed Battery** | **10%** | **100%** | **+90 percentage points** |
+| SAADC VDDH raw | 3835 mV | **3840 mV** | **+5 mV** |
+| Displayed v42.0-50 coefficient (INVALID for #1) | 3937 mV | **3942 mV** | +5 mV |
+| #1 offline input estimate raw +15 mV | 3850 mV | **3855 mV** | +5 mV |
+| Regulated nRF VDD | 3321 mV | 3321 mV | unchanged |
+| SAADC valid mask / error | 3 / 0 | 3 / 0 | valid |
+| SAADC samples / last uptime | 2 / 630,009 ms | **3 / 1,230,012 ms** | +1 / +600,003 ms |
+| Tuya frames OK / rejected | 219 / 0 | **219 / 0** | **0 / 0** |
+| Software framing / ring overflow | 0 / 0 | 0 / 0 | unchanged |
+| Hardware UART / handoff errors | 0 / 0 | 0 / 0 | unchanged |
+| HW direct RX enters / exits / active | 2 / 2 / 0 | 2 / 2 / 0 | unchanged |
+| Watchdog / goal-silence exits | 0 / 2 | 0 / 2 | unchanged |
+| PPI starts / fallbacks / late IRQs | 2 / 0 / 0 | 2 / 0 / 0 | unchanged |
+| Commands queued / TX OK / failed | 4 / 4 / 0 | 4 / 4 / 0 | unchanged |
+| Matching position reports / timeouts | 2 / 0 | 2 / 0 | unchanged |
+| LQI | 116 | **131** | +15 |
+
+### Battery discrepancy: important
+
+**Battery increased from 10% to 100% without a single new accepted MCU Tuya frame
+or receive session, and with essentially unchanged nRF input voltage.**
+Therefore it cannot be attributed to an observed *new* Tuya MCU battery
+report within the ten-minute interval. Neither value can be treated
+as verified state-of-charge. A fresh charger action also has not been
+reported in the conversation.
+
+Inspection of v42.0-52 converter shows **two potential feeds into the same
+displayed `battery` field**:
+1. `diagnosticFromZigbee` maps Basic-cluster `motor_dp_battery` (`0xF109`,
+   last accepted MCU DP13) into `battery`.
+2. `fz.battery` is also registered on `genPowerCfg` with
+   `reporting.batteryPercentageRemaining(endpoint)`.
+
+The source of the displayed 10→100 jump is **not identified** without a
+corresponding Zigbee2MQTT raw inbound message/history. Could reflect
+a ZCL attribute report, a read of cached DP13, or state ordering.
+In `src/main.c`, the generic ZCL battery attribute is initialized as
+unknown (`0xFF`); DP13 is copied from accepted MCU state into Basic
+attribute `0xF109`. Hence the diagnostic `motor_dp_battery` raw value
+and a timestamped Z2M message are useful to attribute this event.
+
+**Do not reset or rewrite the battery endurance baseline because
+the displayed percentage changed.** New v42.0-52 epoch
+remains 20.5 minutes into firmware uptime with the same unknown
+charge state; actual battery-terminal voltage and confirmation of
+whether charging occurred would be needed. Energy-saving benefit
+cannot be calculated from 10 minutes and 5 mV jitter.
+
+No changes to firmware, cover position, charging, or HA state made
+when preparing this report.
+
