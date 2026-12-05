@@ -206,50 +206,21 @@ No firmware or Z2M converter modifications made; this entry is
 diagnostic interpretation of user-provided data.
 
 
-## Motor current measurement — 2026-12-05 (user video and follow-up)
+## Pre-upgrade current measurements — correction (measured on v42.0-50)
 
-User reported **"при работе мотора 0.5"**, interpreted in the context
-of the uploaded DC clamp-meter video as **approximately 0.5 A
-(500 mA) while the motor operates**. No separate motor motion/current
-simultaneous waveform was extracted; the 0.5A magnitude is user-reported.
+**The user confirmed that the clamp-meter video and 0.5 A motor
+measurement were taken on firmware v42.0-50, before v42.0-52 was
+installed.** Therefore these observations are **NOT measurements
+of v42.0-52 current draw or power savings**.
 
-The uploaded video depicts a **GD168B AC/DC clamp meter** in DC A
-mode, apparently at idle/non-moving moments, displaying values around
-**0.03–0.08 A (30–80 mA)**, including observations 0.03, 0.04, 0.05,
-0.06, 0.07, 0.08 A over the recording. **Do not treat these as
-verified standby currents**: DC clamp zero drift, conductor placement
-(only one side of the battery circuit may be clamped; + and − in the
-same jaw cancel), instrument low-current accuracy, and the precise
-sampled circuit were not established. Confirm zero calibration and
-single-conductor placement and use an inline shunt/multimeter
-or dedicated current logger with sufficient resolution for low current.
-
-Energy budget if motor current stays near **0.5 A** during one whole
-movement:
-- 10s: `500 * 10 / 3600 = 1.39 mAh`
-- 20s: `500 * 20 / 3600 = 2.78 mAh`
-- 30s: `500 * 30 / 3600 = 4.17 mAh`
-- Two 30s movements per day: **8.33 mAh/day**, **0.42% of nominal
-  2000 mAh/day**, before idle consumption.
-- If actual idle were 30–80 mA continuously (UNVERIFIED), it would
-  draw **720–1920 mAh/day**, exhausting a 2000mAh nominal pack
-  in ~2.8 to 1.0 days ignoring motor load, which is not consistent
-  with earlier multi-day reports absent charging/measurement
-  interpretation, so measurement must be validated.
-- Long-life objective of >30 days with 2000mAh implies
-  mean total pack current below roughly `2000/(30*24)=2.78mA`,
-  including any motor movements.
-
-**Next diagnostics:** measure reliable idle current (motor stopped,
-Zigbee joined, no external charger) from battery positive conductor
-alone using a properly zeroed precision DC meter or low-burden
-current sense method. Record current separately with motor
-moving and at stable idle; note charged state, board voltage
-and whether same circuit branch measured. A clamp measurement
-of 0.5A while moving is plausible but does not explain rapid
-autonomy loss by itself.
-
-No device/firmware changes performed. This entry refers to blind
-#1 by current conversation context; verify device if bench setup is
-moved to #3.
+- On v42.0-50: **~0.5 A** during motor movement (user report);
+  the video showed ~0.03–0.08 A during non-moving moments.
+- The clamp encircled **one battery conductor** (user confirmed).
+  Accuracy of the very small DC current readings and whether they
+  represent sustained standby draw remain to be independently verified.
+- Historical measurement details belong in the older
+  [v42.0-50 blind #1 endurance log](../docs/v42-0-50-kitchen-1-timed-endurance-log.md)
+  on the `experiment/v42-0-50-vddh-calibration` branch.
+- **No post-upgrade (v42.0-52) current measurement yet**: an equivalent
+  reading is needed before comparing firmware energy use.
 
