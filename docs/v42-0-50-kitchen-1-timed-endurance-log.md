@@ -373,6 +373,41 @@ action or test status assumption. Before projecting #1
 battery duration, reconcile charging state and fresh concurrent
 Zigbee diagnostic.
 
+## Clamp-meter current check — attributed to v42.0-50 (user correction, 2026-12-05)
+
+**Important provenance correction:** The user explicitly clarified
+that the video and current measurements were taken on **firmware
+v42.0-50**, BEFORE upgrading to v42.0-52. Do **not** attribute these
+values to the v42.0-52 six-second Zigbee poll or event-driven idle
+loop, and do not use them to evaluate the effect of those changes.
+
+- User-reported motor-running current: **~0.5 A (500 mA)**.
+- Clamp-meter video (GD168B, DC mode): apparent no-visible-motion
+  readings around **0.03–0.08 A (30–80 mA)**; these are observations
+  on the older v42.0-50 setup, not confirmed precision standby current.
+- User also **explicitly confirmed that the clamp was around one
+  battery conductor only**, not positive and negative together.
+  Do not repeat that question or suggest both wires were in the jaws.
+- The remaining uncertainty is whether the idle-looking readings
+  reflect actual sustained supply current. DC clamp-meter offset,
+  resolution, zero stability and placement at low currents still
+  matter; a precision series current/low-burden shunt measurement
+  could independently confirm.
+- For a 2000mAh nominal pack, two 30-second daily moves at 0.5A
+  would cost ~8.33mAh/day; by contrast hypothetical continuous
+  30–80mA idle would be 720–1920mAh/day. This illustrates why
+  standby current is the priority, but **do not claim a verified
+  constant 30–80mA load**.
+- This is not a controlled A/B comparison between v42.0-50 and
+  v42.0-52. A *new* current measurement under v42.0-52, using
+  the same meter/procedure and battery load, would be needed
+  before claiming an improvement or deterioration.
+
+The earlier record in v42.0-52's test log has been corrected to
+reference these measurements as **pre-upgrade baseline only**.
+No new code, motor command or firmware change was performed in
+making this provenance correction.
+
 ## Calibration caveat
 
 - #3 reference coefficient is 3598/3505 (~+2.65%). The same coefficient
