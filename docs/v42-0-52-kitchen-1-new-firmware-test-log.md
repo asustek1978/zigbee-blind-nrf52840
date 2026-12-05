@@ -160,3 +160,48 @@ cannot be calculated from 10 minutes and 5 mV jitter.
 No changes to firmware, cover position, charging, or HA state made
 when preparing this report.
 
+
+## genPowerCfg readback after 10%→100% displayed Battery anomaly
+
+User used Zigbee2MQTT Dev console and obtained real **readResponse**
+values from kitchen blind #1 under v42.0-52:
+
+```text
+zhc:tz: Read result of 'genPowerCfg': {"batteryPercentageRemaining":200}
+zhc:tz: Read result of 'genPowerCfg': {"batteryVoltage":255}
+```
+
+Interpretation: Standard Zigbee battery percentage is stored in
+**half-percent units**, therefore `200 = 100%`. Standard Zigbee
+voltage `255 = 0xFF` means **unknown** (no populated
+standard voltage value); it is not 25.5 V.
+
+Verified branch source `src/main.c` at lines 952-958:
+`CONFIG_P3_ZCL_BATTERY_ENABLE=y` (confirmed `prj.conf`) and,
+when `state.battery_valid`, writes
+`state.battery * 2` to
+`genPowerCfg.batteryPercentageRemaining`.
+This state comes from the motor MCU diagnostic DP13.
+Firmware initializes that ZCL battery attribute to `0xFF`
+at boot and thereafter writes via this mapping upon processing valid
+motor battery state. It initializes `battery_voltage=0xFF`
+and does not populate it from SAADC.
+
+**Correction to earlier tentative explanation:** readback proves
+the actual **Zigbee device is returning 100% from its standard
+PowerConfig attribute**; this is not merely a local Z2M cache artifact.
+Z2M's external converter can also map `genBasic.motor_dp_battery`
+(`0xF109`) to displayed `battery`, so presentation order or an older
+10% value can still explain the apparent 10→100 change. No new Tuya
+frames occurred across the two previous diagnostic snapshots, so
+the firmware ZCL value may already have been 100% while Zigbee2MQTT
+presented the earlier 10%; exact source of the initial 10% is not
+proven. Checking `genBasic` attribute **0xF109**
+(`motor_dp_battery`) now can test whether it also equals 100;
+if it differs, inspect Z2M event history and timing. Neither
+measurement validates actual lithium-cell SOC or physical battery
+health, and SAADC input-rail diagnostics remain separate.
+
+No firmware or Z2M converter modifications made; this entry is
+diagnostic interpretation of user-provided data.
+
