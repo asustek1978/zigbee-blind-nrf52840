@@ -231,6 +231,74 @@ all 24 commands were confirmed.
 v42.0-50, and no new motor commands/flash/calibration changes were
 performed to prepare this log. Test #1 is independent.
 
+## 2026-12-05 — 89-hour endurance checkpoint (#3)
+
+New user-pasted Zigbee2MQTT diagnostics, consistent with blind **#3** by
+monotonic firmware counters and SAADC uptime. This is the same post-flash
+epoch started after full charging on Dec 1. Timestamp near
+2026-12-05 14:40 UTC+03:00 (from conversation context).
+
+- Baseline SAADC uptime: **30,006 ms**; current
+  **319,831,549 ms**. Difference **319,801,543 ms = 88 h 50 min 1.543 s**
+  since baseline sample, about **3 days 16 h 50 min**.
+- Previous Dec 3 sample uptime **177,630,862 ms** to now is
+  **142,200,687 ms = 39 h 30 min 0.687 s**.
+- Battery-only testing after fully charging and reflashing confirmed
+  by user previously. Exact cable-disconnect minute remains approximate.
+
+| Parameter | Start after full charge | Previous Dec 3 | New Dec 5 | Change since Dec 3 |
+|---|---:|---:|---:|---:|
+| Motor MCU DP13 Battery | 100% | 100% | **100%** | unchanged |
+| User-facing cover position | 0% | 0% | **100%** | movement/coordinate may be inverted |
+| Raw SAADC VDDH | 3965 mV | 3870 mV | **3855 mV** | **-15 mV** |
+| Corrected #3 input estimate | 4070 mV | 3973 mV | **3957 mV** | **-16 mV** |
+| nRF VDD | 3370 mV | 3375 mV | **3372 mV** | -3 mV |
+| SAADC samples | 1 | 297 | **534** | +237 |
+| SAADC last uptime | 30,006 ms | 177,630,862 ms | **319,831,549 ms** | +142,200,687 ms |
+| SAADC valid mask / error | 3 / 0 | 3 / 0 | **3 / 0** | valid |
+| Tuya frames OK / rejected | 0 / 0 | 1889 / 1 | **3186 / 1** | +1297 / 0 |
+| RX software framing errors / ring overflows | 0 / 0 | 0 / 0 | **0 / 0** | no errors |
+| RX bad STOP within 30s after exit | 0 | 0 | **0** | no errors |
+| UART handoff / HW errors | 0 / 0 | 0 / 0 | **0 / 0** | no errors |
+| PPI starts / fallbacks / late IRQs | 0 / 0 / 0 | 544 / 1 / 0 | **850 / 1 / 0** | +306 / 0 / 0 |
+| HW direct enters / exits / active | 0 / 0 / 0 | 23 / 23 / 0 | **38 / 38 / 0** | +15 / +15 / 0 |
+| Session total | 0 | 23 | **38** | +15 |
+| STOP / goal-silence / watchdog exits | 0 / 0 / 0 | 11 / 12 / 0 | **17 / 21 / 0** | +6 / +9 / 0 |
+| TX queued / OK / failed | 0 / 0 / 0 | 24 / 24 / 0 | **39 / 39 / 0** | +15 / +15 / 0 |
+| Matching position reports | 0 | 23 | **38** | +15 |
+| Command timeouts no report / no target | 0 / 0 | 0 / 0 | **0 / 0** | no timeouts |
+| Linkquality | 116 | 120 | **123** | +3 |
+
+Latest published session #38: `last_reason=5` (Goal + Silence),
+`last_stop=0`, `last_goal=1`, target=0%, reported DP3=0%,
+`last_silence_ms=3008`; 73 valid MCU frames, 1032 EasyDMA bytes.
+The cover UI shows 100% while last motor session has target DP3 0%.
+This can be expected inversion between motor and Z2M cover conventions;
+do not infer physical positioning fault from those raw numbers alone.
+
+**Interpretation:** #3's calibrated input-rail estimate declined
+from 4070 mV at post-charge T0 to **3957 mV** (~113 mV total)
+over ~88h50m, only **16 mV** during latest 39h30m interval.
+Post-charge relaxation and nonlinear voltage-to-state-of-charge
+mapping mean this does **not** establish current draw, capacity or
+remaining days. MCU DP13 still reports 100%; coarse or slow percent
+report cannot be treated as trustworthy continuous fuel gauge.
+All 38 direct RX sessions closed (17 STOP, 21 GoalSilence),
+no watchdog or UART HW/framing errors this epoch, and no new PPI
+fallbacks or rejected Tuya frames in latest interval.
+15 additional UART commands transmitted and 15 additional
+matching-position confirmations. No TX failures or passive timeout.
+Actual motor motion was previously confirmed by user for #3,
+but this snapshot alone is passive position telemetry.
+
+Contrast: kitchen #1 is a different battery/board and started
+its test at a lower board-input voltage; **do not** equate #3's
+100% gauge with physical capacity or draw conclusions about
+#1 from the different calibration.
+
+No new simultaneous multimeter measurement; no firmware flash,
+configuration change or motor command performed by this log entry.
+
 ## Voltage calibration context
 
 - Initial multimeter **HW-954 input**: 3598 mV; nRF raw VDDH 3500 mV;
