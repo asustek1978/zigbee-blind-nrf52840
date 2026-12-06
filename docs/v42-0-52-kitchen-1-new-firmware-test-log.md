@@ -390,3 +390,74 @@ batches"** (not 51 / 11 batches) and does not display
 
 **No repository converter modification or actual Zigbee2MQTT
 reconfiguration was performed** in this diagnostic note.
+
+## v42.0-52 converter verified: all 51 power/UART/PPI diagnostics shown
+
+**User supplied current Zigbee2MQTT UI snapshot:** The device
+**"Штора Илья правая"**, IEEE `0xf4ce36a8b9d45ab0`, confirmed
+Basic SWBuildID/Firmware ID `42.0-52`, now exposes **51 diagnostic
+fields across 11 Zigbee read batches**. This demonstrates that the
+previous 47-field converter/stale metadata issue is **resolved**.
+No new firmware flash was necessary.
+
+### Four newly visible firmware diagnostic fields
+
+| Attribute | Zigbee ID | Reported value |
+|---|---:|---:|
+| `ppi_armed` | `0xF19B` | **1** (software route armed, not direct hardware CHEN register) |
+| `ppi_orphan_recoveries` | `0xF19C` | **0** |
+| `timer_sample_ms` | `0xF19D` | **231 ms** cumulative (software TIMER3 sampling only) |
+| `uarte_enabled_ms` | `0xF19E` | **185,584 ms** cumulative (UARTE0 enabled including hybrid + full RX) |
+
+Current sample uptime `saadc_last_ms = 119,430,589 ms` =
+**33h 10m 30.589s** since device boot (ADC sample epoch).
+As an *approximate time ratio only*,
+`185584 / 119430589 = 0.00155397` =
+**0.1554%** of elapsed uptime recorded as UARTE0 enabled.
+`231 / 119430589 ≈ 0.000193%` elapsed time spent in
+software sampling. These are **not direct power/current metrics**,
+and do not include other peripherals, Zigbee radio work, MCU motor
+electronics, or an exact HFCLK-on interval. The timer field
+is coarse because it accumulates `k_uptime_get_32`-based
+millisecond differences for short samples.
+
+Review of v42.0-52 source `src/p3_soft_uart.c`:
+`p3_soft_uart_ppi_orphan_recoveries()` reads an incrementing
+counter for GPIO listener restore or unowned TIMER3 compare
+recovery; value 0 means no such recorded recoveries.
+`p3_soft_uart_ppi_armed()` reports the internally tracked
+PPI arm state. Cumulative `timer_sample_ms` is based on
+TIMER3 sample start/stop tracking, while `uarte_enabled_ms`
+is time elapsed with `uart_prepared`. These support that full
+UARTE0 receive is not continuously left enabled, but are
+**insufficient to infer total idle battery current**.
+
+### Changes from previous snapshot (same reboot epoch)
+
+| Metric | Prior | Current | Delta |
+|---|---:|---:|---:|
+| SAADC last uptime | 118,230,583 ms | 119,430,589 ms | +1,200,006 ms = **20m 0.006s** |
+| SAADC samples | 198 | **200** | +2 |
+| Raw SAADC VDDH | 3700 mV | **3700 mV** | unchanged |
+| **#1 offline HW-954 input** | ~3715 mV | **~3715 mV** | unchanged |
+| Displayed #3 calibration, NOT valid for #1 | 3798 mV | **3798 mV** | unchanged |
+| nRF regulated VDD | 3324 mV | **3320 mV** | -4 mV |
+| Cover position / Battery display | 20% / 90% | **20% / 90%** | unchanged |
+| Tuya frames OK / rejected | 582 / 0 | **582 / 0** | unchanged |
+| RX software framing errors | 5 | **5** | unchanged |
+| PPI starts / fallbacks / late IRQs | 208 / 2 / 0 | **208 / 2 / 0** | unchanged |
+| Hardware RX enters / exits / active | 5 / 5 / 0 | **5 / 5 / 0** | unchanged |
+| RX sessions total / watchdog | 5 / 0 | **5 / 0** | unchanged |
+| Commands TX OK / position reported | 7 / 5 | **7 / 5** | unchanged |
+| Command timeouts | 0 | **0** | unchanged |
+| LQI | 123 | **142** | variable |
+
+**Assessment:** Correctly exposing 51 fields after converter update
+addresses software observability; PPI is armed and orphan recovery
+count 0, with stable idle-time UART metrics. No new errors or
+motor commands are recorded. The existing five soft-UART framing
+errors and two PPI fallbacks remain historical and need later
+monitoring. Battery drain conclusions are **unchanged** without
+precise steady-state power measurement. Do not mix #1 data
+with test blind #3 (still v42.0-50). No device/firmware
+action taken as part of this logging.
