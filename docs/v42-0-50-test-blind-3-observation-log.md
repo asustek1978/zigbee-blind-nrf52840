@@ -441,3 +441,45 @@ Latest RX session ID 16: `last_reason=5` (fresh target DP3 plus
   underpowered. MCU battery % can lag and is not direct capacity.
 - No firmware change or remote device action was performed to record
   this snapshot.
+
+## Converter compatibility observation — 51-field UI with four N/A fields on #3
+
+User supplied an immediately subsequent Zigbee2MQTT UI snapshot for
+**test blind #3**, which has most recently been confirmed operating
+**firmware v42.0-50**. All numerical historical UART/battery
+readings were **identical** to the earlier 2026-12-06 ~122-hour
+checkpoint: 4478 accepted / 2 rejected Tuya frames, 731 ADC samples,
+438,032,125 ms last SAADC uptime, raw VDDH 3845 mV,
+calibrated #3 board input 3947 mV, Battery display 100%,
+53 sessions, 54 successful motor UART TX, 53 matched target
+reports, 0 watchdog, 0 hardware UART errors, 0 framing errors.
+The only fresh UI change was **51 diagnostic fields in 11 Zigbee
+batches** instead of the usual v42.0-50 **47 fields in 10 batches**,
+and these extra four values showed **N/A**:
+
+- `ppi_armed` (`0xF19B`) = N/A
+- `ppi_orphan_recoveries` (`0xF19C`) = N/A
+- `timer_sample_ms` (`0xF19D`) = N/A
+- `uarte_enabled_ms` (`0xF19E`) = N/A
+
+Source verification: v42.0-50 `src/main.c` declares SWBuildID
+`42.0-50` and **does not declare any of those four attributes**.
+v42.0-52 source adds them. Their absence on #3 is thus
+**expected for a truly v42.0-50 device**, NOT a runtime RX fault.
+
+Current shared external converter on v42.0-52 branch should
+conditionally expose 51 fields only when
+`device.softwareBuildID` matches `42.0-51` or later,
+and 47 for v42.0-50. Showing 51 fields on #3 is a
+**UI/version-metadata mismatch** (possible stale cached device
+info/exposes or converter context); exact root cause is not
+confirmed. Read **#3's own** Basic `swBuildId`
+`0x4000` and check its saved Firmware ID before altering
+code or re-interviewing. No firmware update for #3 was
+reported, and its unchanged long uptime/counters do not support
+a reflash in the interval.
+
+Do **not** add these four N/A values to power-diagnostics
+interpretation, do not treat them as physical zero values,
+and do not add another discharge data point for this
+identical telemetry snapshot. No device action performed.
