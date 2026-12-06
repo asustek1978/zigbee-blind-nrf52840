@@ -262,3 +262,87 @@ conditions; log minimum, stable average, peaks and a few minutes of
 time series. Motor-running ~0.5A was recorded **only on v42.0-50**.
 No new motor commands or firmware changes were made to record this.
 
+
+## New endurance snapshot — ~32h30m uptime, #1 v42.0-52 (2026-12-06)
+
+User supplied complete Zigbee2MQTT `Refresh bench diagnostics` values
+for **kitchen right blind #1**, nominal **2000 mAh** battery, on
+**v42.0-52**. There is no evident controller reset between the earlier
+20m30s uptime checkpoint and this one:
+
+- Previous SAADC sample uptime: `1,230,012 ms`.
+- Current SAADC sample uptime: `117,030,577 ms`.
+- **Elapsed between samples: `115,800,565 ms = 32 h 10 m 0.565 s`.**
+- Current uptime at ADC sample: **32 h 30 m 30.577 s**.
+- As with previous snapshots, actual charging/disconnect status
+  has not been independently established; do not treat this as
+  a known fully charged-to-empty test.
+
+| Diagnostic metric | Previous ~20.5m | Current ~32.5h | Delta |
+|---|---:|---:|---:|
+| Cover UI position | 100% | **20%** | moved |
+| Displayed MCU/Z2M battery percentage | 100% | **90%** | -10pp (not accurate measured SoC) |
+| Raw SAADC VDDH | 3840 mV | **3700 mV** | **-140 mV** |
+| Firmware #3 coefficient displayed correction (wrong for #1) | 3942 mV | **3798 mV** | -144 mV |
+| **Offline estimated #1 board input raw+15mV** | **3855 mV** | **3715 mV** | **-140 mV** |
+| Regulated nRF VDD | 3321 mV | 3321 mV | unchanged |
+| SAADC samples / last uptime | 3 / 1,230,012 ms | **196 / 117,030,577 ms** | +193 / +115,800,565 ms |
+| SAADC valid mask / last error | 3 / 0 | **3 / 0** | valid |
+| Tuya frames OK / rejected | 219 / 0 | **582 / 0** | +363 / 0 |
+| RX framing errors | 0 | **5** | **+5** |
+| RX bad STOP within 30s after exit | 0 | **0** | unchanged: all 5 NOT classified post-exit within 30s |
+| RX ring overflows | 0 | 0 | unchanged |
+| RX GPIO starts reported idle | 0 | **165** | +165 |
+| UART handoff / HW errors | 0 / 0 | **0 / 0** | unchanged |
+| HW direct active / enters / exits | 0 / 2 / 2 | **0 / 5 / 5** | +3 enters/+3 exits |
+| HW prearm timeouts / 120s watchdog | 0 / 0 | **0 / 0** | unchanged |
+| PPI enabled / starts / fallbacks / late IRQs | 1 / 2 / 0 / 0 | **1 / 208 / 2 / 0** | starts+206 / fallback+2 |
+| Sessions total / active ID | 2 / 0 | **5 / 0** | +3 / idle |
+| STOP / goal-silence / watchdog exits | 0 / 2 / 0 | **2 / 3 / 0** | +2 / +1 / 0 |
+| Cmd queued / TX OK / failed | 4 / 4 / 0 | **7 / 7 / 0** | +3 / +3 / 0 |
+| Cmd position reported / STOP reported | 2 / 0 | **5 / 0** | +3 / 0 |
+| Cmd timeout no report / no target | 0 / 0 | **0 / 0** | no changes |
+| LQI | 131 | **149** | +18 |
+
+Last session #5 had **STOP guard exit reason 1**, 11 valid MCU
+frames, 150 DMA bytes, `last_stop=1`, `last_goal=1`,
+last transmitted motor target 80%, last DP3 80%,
+54 ms last silence; `hw_direct_active=0`.
+Session exits reconcile: 2 STOP + 3 GoalSilence = 5, no watchdog.
+
+### Interpretation
+
+- **Voltage drop of 140 mV in ~32h10m** on #1 board-input estimate
+  despite v42.0-52 Zigbee 6-second long poll and event-oriented UART
+  idle. That is a measured voltage change, **NOT a measured mAh
+  discharge or proof of a specific energy saving/loss**. The first
+  state after flashing was marked 10% then 100% due to competing
+  battery data sources, so current displayed 90% alone has weak
+  SoC credibility.
+- **Five new software bad STOP bits** (`rx_framing_errors=5`)
+  but **zero** `rx_bad_stop_post_exit_30s`; these differ
+  diagnostically from #1's older v42.0-50 errors after hardware
+  RX exit. There were also **two PPI fallbacks** without any
+  recorded `ppi_late_irqs`. Source/correlation requires more
+  diagnostics, not a diagnosis of bad motor motion.
+- UART command path remains functional based on passive reports:
+  3 additional UART TX successes and 3 additional target matches,
+  no new command failures, timeouts, hardware UART faults or
+  120-second watchdog exits. Not independently confirmed actual
+  physical position.
+- An earlier user clamp measurement on v42.0-52 gave apparent
+  **0.02–0.08 A (20–80mA)** with a single battery conductor properly
+  clamped. It has insufficient low-current precision or time
+  resolution to establish sustained current. A genuine continuously
+  flowing 80mA would require >2Ah over this 32h interval, which
+  is inconsistent with a 2000mAh nominal pack operating
+  independently without charging; do not assume 80mA is steady.
+- To compare endurance v42.0-50 and v42.0-52 confidently:
+  confirm whether accumulator was recharged before firmware
+  transition; record simultaneous multimeter **BAT terminal**,
+  **HW-954 supply input**, and motor-idle amperage with a
+  suitable shunt/low-burden meter at known states. Preserve the
+  current version as-is until power budget is understood.
+- **No new flash, motor movement, HA action or config edit** was
+  performed by the assistant to log this snapshot.
+
