@@ -483,3 +483,84 @@ Do **not** add these four N/A values to power-diagnostics
 interpretation, do not treat them as physical zero values,
 and do not add another discharge data point for this
 identical telemetry snapshot. No device action performed.
+
+## Follow-up after 51-field converter refresh — #3 returns four non-N/A counters
+
+**Important correction to prior observation:** After the user showed
+51-field UI with four N/A entries on test blind **#3**, the **next
+snapshot** from the *same device* had the following **numeric values**
+for all four newly exposed fields. These are not missing anymore:
+
+| Field (Basic cluster) | Previous UI | New UI |
+|---|---:|---:|
+| `ppi_armed` (0xF19B) | N/A | **1** |
+| `ppi_orphan_recoveries` (0xF19C) | N/A | **0** |
+| `timer_sample_ms` (0xF19D) | N/A | **1170 ms** |
+| `uarte_enabled_ms` (0xF19E) | N/A | **1,007,525 ms** |
+
+At latest ADC uptime **441,032,140 ms** (**122 h 30 m 32.140 s
+from boot**, approximately **5d 2h30m**), since previous
+438,032,125 ms: **+3,000,015 ms = +50m 0.015s**.
+The ~30s initial diagnostic sample from 2026-12-01 means
+elapsed since that initial sample ~122h30m2s, not necessarily
+the exact charge disconnection time.
+
+| Diagnostic | Previous #3 | Latest #3 | Delta |
+|---|---:|---:|---:|
+| Position | 0% | **0%** | none |
+| Displayed MCU Battery | 100% | **100%** | none |
+| Raw SAADC VDDH | 3845 mV | **3850 mV** | **+5mV** |
+| #3 corrected input rail | 3947 mV | **3952 mV** | **+5mV** |
+| nRF VDD | 3375 mV | **3376 mV** | +1mV |
+| SAADC samples | 731 | **736** | +5 |
+| SAADC last uptime | 438,032,125 | **441,032,140** | +3,000,015ms |
+| Tuya accepted/rejected | 4478/2 | **4478/2** | no change |
+| Soft framing / ring overflow / HW UART errors | 0/0/0 | **0/0/0** | no change |
+| RX GPIO starts reported idle | 1158 | **1158** | no change |
+| PPI enabled / starts / fallbacks / late IRQs | 1/1157/1/0 | **1/1157/1/0** | no change |
+| Full HW RX sessions enter/exit | 53/53 | **53/53** | no change |
+| STOP / goal-silence / watchdog exits | 23/30/0 | **23/30/0** | no change |
+| Commands TX OK / position matched / timeouts | 54/53/0 | **54/53/0** | no change |
+| LQI | 109 | **134** | normal fluctuation |
+
+Estimated UARTE0 time ratio from cumulative counters:
+`1007525 / 441032140 * 100 ≈ 0.22845%`. The TIMER3
+software-sample total is `1170ms` (~0.000265% of uptime);
+**neither field measures electric current or battery energy**.
+They include periods of movement and other UART activity.
+
+**Firmware identity anomaly must be resolved, not silently
+assumed:** Historical user testing identifies #3 as firmware
+**v42.0-50**. The official v42.0-50 branch `src/main.c`
+sets SWBuildID `42.0-50` and **does not declare**
+`0xF19B, 0xF19C, 0xF19D, 0xF19E`. Official v42.0-52 branch
+does declare these. Converter v42.0-52 exposes 51 fields only
+for `device.softwareBuildID >= 42.0-51`.
+
+Therefore, four numeric fields **are inconsistent with an
+unmodified v42.0-50 binary under normal direct Basic-cluster
+read semantics**. Potential explanations include different
+on-device firmware or metadata than historically recorded,
+newly refreshed cached/previously published values, or
+an unusual converter/device state inconsistency. Do NOT
+infer that #3 was reflashed: counters/uptime have continued
+monotonically, and no new firmware installation was
+reported.
+
+**Needed verification:** read and note the *current device #3*
+Firmware ID in Zigbee2MQTT and preferably obtain a direct
+Basic-cluster read response for `0xF19B..0xF19E` with its
+actual device IEEE address. If that reports 42.0-50 while
+these attributes read directly, investigate the exact flashed
+UF2/source hash; do not conclude automatically that the old
+branch is the deployed binary. If a read fails but the UI
+still shows numerical values, these may be stale Zigbee2MQTT
+cached state.
+
+**Autonomy and reliability:** The last 50m ADC voltage
+changed +5mV (likely normal transient measurement/load
+variation), not proof of charging. No new motor traffic,
+errors, watchdog, or reset are visible. Continue
+#3 endurance trial without changing firmware. No device
+action or config edit performed in recording this entry.
+
