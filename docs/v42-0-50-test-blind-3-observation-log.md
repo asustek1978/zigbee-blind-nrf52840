@@ -1,5 +1,21 @@
 # P3 test blind #3 — v42.0-50 observation log
 
+> [!IMPORTANT]
+> **CORRECTION — user's explicit confirmation:** test blind **#3** has
+> been running **v42.0-52 during the five-day endurance test
+> started approximately 2026-12-01**. Assistant repeatedly
+> misidentified those Dec 1–6 measurements as v42.0-50.
+> **The canonical corrected log is**
+> [v42.0-52 test blind #3 log](https://github.com/asustek1978/zigbee-blind-nrf52840/blob/experiment/v42-0-52-event-rx-poll-6s/docs/v42-0-52-test-blind-3-timed-endurance-log.md).
+> All Dec 1–6 descriptions below that say **v42.0-50** are
+> **superseded and should not be used** to interpret the experiment.
+> The later 51-field UI and four values (1 / 0 / 1170ms /
+> 1007525ms) are **expected for v42.0-52**, not a firmware identity
+> anomaly. Older pre-Dec1 raw observations remain as historical data.
+> Do not flash or reconfigure either blind in response to this
+> record-keeping correction.
+
+
 This is **test blind #3**, not kitchen right blind #1. Separate voltage
 calibration, motor battery gauge, counters, uptime and charging history.
 Firmware experiment: `v42.0-50`, nRF52840 HW-954.
@@ -564,3 +580,22 @@ errors, watchdog, or reset are visible. Continue
 #3 endurance trial without changing firmware. No device
 action or config edit performed in recording this entry.
 
+
+## 2026-12-07 ledger correction — test #3 is v42.0-52, not v42.0-50
+
+The user explicitly corrected the assistant: **"42.0-52 мы 5 дней
+тестируем эту прошивку"**, referring to test blind #3. This
+overrides the assistant's older version label, which was mistakenly
+repeated in daily report summaries and interpretations of the
+shared converter. The 51-field diagnostics, including
+`ppi_armed=1`, `ppi_orphan_recoveries=0`,
+`timer_sample_ms=1170` and `uarte_enabled_ms=1007525`
+are consistent with the correctly identified v42.0-52
+firmware. Past diagnoses of "unexpected 51 attributes
+on v42.0-50", stale metadata, or hypothetical recent
+reflashing of #3 are **retracted**.
+
+For the corrected five-day source data and battery trend
+use the [canonical v42.0-52 #3 endurance log](https://github.com/asustek1978/zigbee-blind-nrf52840/blob/experiment/v42-0-52-event-rx-poll-6s/docs/v42-0-52-test-blind-3-timed-endurance-log.md).
+The source original as a historical archive is intentionally
+preserved to avoid silently rewriting measurement observations.
