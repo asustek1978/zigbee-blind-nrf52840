@@ -346,3 +346,47 @@ Session exits reconcile: 2 STOP + 3 GoalSilence = 5, no watchdog.
 - **No new flash, motor movement, HA action or config edit** was
   performed by the assistant to log this snapshot.
 
+
+## SWBuildID=42.0-52 read confirmed, but Zigbee2MQTT UI still 47 fields
+
+**User confirmation (2026-12-06):** the device reports **`42.0-52`**
+when SWBuildID was requested, but the Zigbee2MQTT device exposes UI
+still says **"47 power/UART/PPI/session/command fields in 10 Zigbee
+batches"** (not 51 / 11 batches) and does not display
+`ppi_armed`, `ppi_orphan_recoveries`, `timer_sample_ms`,
+`uarte_enabled_ms`.
+
+- From firmware source `src/main.c` line 413: ZCL Basic `0x4000`
+  is `42.0-52` and all four `0xF19B..0xF19E` attributes
+  are declared at lines 725..728.
+- From the **intended** v42.0-52 external converter:
+  `powerRecoverySupported(device)` at lines 323..325 requires
+  `/^42\\.0-(\\d+)$/` matching **`device.softwareBuildID`**
+  with suffix `>=51`, otherwise intentionally generates 47-field
+  UI. A manual read of ZCL SWBuildID alone does **not guarantee**
+  the converter's cached per-device `softwareBuildID` field has
+  been updated.
+- Alternative possible explanation: the live Zigbee2MQTT instance
+  is still using an older converter, or its device `exposes`
+  UI has not refreshed since replacing the file. The 47-field
+  description appears in the latest converter too, so **description
+  alone does not distinguish an old file from cached metadata**.
+- Investigate with **device re-interview** after firmware upgrade,
+  inspect `zigbee2mqtt/bridge/devices` entry for this exact
+  IEEE address and its stored `software_build_id` /
+  `softwareBuildID`, verify the **loaded code** via
+  `zigbee2mqtt/bridge/converters` or Settings → Dev console →
+  External converters; restart Zigbee2MQTT after replacing file
+  if necessary. **Do not delete/re-pair device or reflash firmware**.
+- The current pasted counters are **not a new endurance event**:
+  SAADC raw VDDH **3700mV unchanged**, corrected #1 estimate
+  ~3715mV; SAADC sample count **196→198** and last sample uptime
+  **117,030,577→118,230,583ms** (+20m0.006s); nRF regulated
+  VDD **3321→3324mV** (+3mV); Tuya 582 OK / 0 rejected;
+  RX framing errors 5; PPI fallback 2; 5 completed sessions,
+  7 TX OK, 0 watchdog, 0 UART hardware errors, 0 timeouts;
+  UI position 20%, Battery 90%. LQI 149→123; RF LQI
+  fluctuation alone does not indicate fault.
+
+**No repository converter modification or actual Zigbee2MQTT
+reconfiguration was performed** in this diagnostic note.
