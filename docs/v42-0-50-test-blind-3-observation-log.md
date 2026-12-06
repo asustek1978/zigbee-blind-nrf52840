@@ -302,6 +302,75 @@ its test at a lower board-input voltage; **do not** equate #3's
 No new simultaneous multimeter measurement; no firmware flash,
 configuration change or motor command performed by this log entry.
 
+## 2026-12-06 — ~122-hour endurance checkpoint (#3)
+
+New user-pasted Zigbee2MQTT diagnostics for **test blind #3**
+(**1800 mAh nominal battery**) on **v42.0-50**.
+This is the continuous **post-full-charge/reflash** test that began
+Dec 1; distinct from blind #1 now testing v42.0-52.
+Approximate wall-clock snapshot **2026-12-06 23:28 UTC+03:00**.
+
+Device-uptime since the first ~30s baseline ADC sample:
+`438032125-30006=438002119 ms` =
+**121h 40m 2.119s (5d 1h 40m)**.
+Elapsed since Dec 5 prior sample:
+`438032125-319831549=118200576 ms` =
+**32h 50m 0.576s**. These are sample-to-sample device-uptime
+differences rather than the independently recorded exact minute of
+charger disconnection. Counters are monotonic: no evidence of
+a firmware restart during this period.
+
+| Metric | Baseline Dec 1 | Dec 5 | Now Dec 6 | Delta since Dec 5 |
+|---|---:|---:|---:|---:|
+| MCU DP13 Battery | 100% | 100% | **100%** | unchanged |
+| User-facing cover position | 0% | 100% | **0%** | -100pp (expected operations; target raw inversion may apply) |
+| Raw SAADC VDDH | 3965 mV | 3855 mV | **3845 mV** | **-10 mV** |
+| Corrected #3 HW-954 input estimate | 4070 mV | 3957 mV | **3947 mV** | **-10 mV** |
+| nRF VDD | 3370 mV | 3372 mV | **3375 mV** | +3 mV |
+| SAADC samples | 1 | 534 | **731** | +197 |
+| SAADC last uptime | 30,006 ms | 319,831,549 ms | **438,032,125 ms** | +118,200,576 ms |
+| SAADC valid mask / error | 3 / 0 | 3 / 0 | **3 / 0** | valid |
+| Tuya frames OK / rejected | 0 / 0 | 3186 / 1 | **4478 / 2** | **+1292 / +1** |
+| RX software framing errors / ring overflows | 0 / 0 | 0 / 0 | **0 / 0** | unchanged |
+| RX bad STOP within 30s after exit | 0 | 0 | **0** | unchanged |
+| UART handoff / HW errors | 0 / 0 | 0 / 0 | **0 / 0** | unchanged |
+| PPI starts / fallbacks / late IRQs | 0 / 0 / 0 | 850 / 1 / 0 | **1157 / 1 / 0** | **+307 / 0 / 0** |
+| RX GPIO starts reported idle | 0 | 851 | **1158** | +307 |
+| HW direct enters / exits / active | 0 / 0 / 0 | 38 / 38 / 0 | **53 / 53 / 0** | +15 / +15 / 0 |
+| Session total | 0 | 38 | **53** | +15 |
+| STOP / goal-silence / watchdog exits | 0 / 0 / 0 | 17 / 21 / 0 | **23 / 30 / 0** | +6 / +9 / 0 |
+| Cmd queued / TX OK / failed | 0 / 0 / 0 | 39 / 39 / 0 | **54 / 54 / 0** | +15 / +15 / 0 |
+| Cmd position reported / STOP reported | 0 / 0 | 38 / 0 | **53 / 0** | +15 / 0 |
+| Cmd timeout no report / no target | 0 / 0 | 0 / 0 | **0 / 0** | unchanged |
+| Linkquality | 116 | 123 | **120** | -3 |
+
+Last published session #53: `last_reason=5` (Goal + Silence),
+`last_stop=0`, `last_goal=1`, target=100%, raw DP3=100%,
+`last_silence_ms=3006`, 104 parser-valid frames, 1497
+EasyDMA-observed bytes. `hw_direct_active=0`. All 53
+sessions accounted for: 23 STOP guard and 30 Goal + Silence,
+no watchdog. User cover UI at 0% despite raw motor DP3 100%
+may reflect position inversion; not by itself a failure.
+
+**Assessment:** Corrected input-rail estimate declined
+**4070→3947mV = -123mV** in ~5d1h40m, with only
+**-10mV in the last ~32h50m**. The trend is substantially flatter
+recently, but does **not** measure battery capacity, average current,
+or remaining life because lithium cell voltage is nonlinear and
+HW-954 input is not the battery terminal. **MCU DP13 still reads
+100%**; may be coarse or lagging and cannot prove that the battery
+is fully charged after five days. This report has only one additional
+rejected Tuya frame, no new PPI fallbacks, RX framing/hardware errors,
+watchdog exits, or command timeouts. Latest +15 transmitted motor
+commands have +15 matching-position confirmations, but this is
+passive motor-reported telemetry, not independent mechanical
+verification.
+
+**No new DMM voltage measurement, current measurement,
+firmware change, recharge, or remote device command** reported
+in this snapshot. Continue observing #3 independently
+from kitchen right blind #1's v42.0-52 test.
+
 ## Voltage calibration context
 
 - Initial multimeter **HW-954 input**: 3598 mV; nRF raw VDDH 3500 mV;
